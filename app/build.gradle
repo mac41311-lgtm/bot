@@ -1,0 +1,51 @@
+plugins {
+    id 'com.android.application'
+}
+
+def runNo = System.getenv('GITHUB_RUN_NUMBER') ?: '0'
+
+android {
+    namespace 'pl.czaspracy'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'pl.czaspracy'
+        minSdk 24
+        targetSdk 35
+        // Numer wersji rośnie z czasem (minuty od 1.01.2026), więc każda nowa wersja
+        // instaluje się na starą i nie kasuje danych.
+        versionCode(((System.currentTimeMillis() - 1767225600000L).intdiv(60000L)) as int)
+        versionName "1.0.${runNo}"
+    }
+
+    // Stały klucz podpisu: bez niego każda wersja byłaby "inną aplikacją"
+    // i aktualizacja wymagałaby odinstalowania (czyli utraty danych).
+    signingConfigs {
+        release {
+            storeFile file('czaspracy.jks')
+            storePassword 'czaspracy'
+            keyAlias 'czaspracy'
+            keyPassword 'czaspracy'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+        debug {
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}

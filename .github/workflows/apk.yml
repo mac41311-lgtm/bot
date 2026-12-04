@@ -1,0 +1,83 @@
+name: Czas pracy – APK
+
+on:
+  push:
+    branches: [czas-pracy]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: czas-pracy-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Testy obliczeń
+        env:
+          TZ: Europe/Warsaw
+        run: node test/logic.test.js 2>&1 | tee ci-logic.log
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Budowanie APK
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleRelease 2>&1 | tee build.log
+          cp app/build/outputs/apk/release/app-release.apk CzasPracy.apk
+          ls -la CzasPracy.apk
+
+      - name: Włącz KVM dla emulatora
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Test na emulatorze Androida
+        id: smoke
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -timezone Europe/Warsaw
+          script: bash ci/smoke.sh
+
+      - name: Wydanie z linkiem do pobrania
+        if: steps.smoke.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete czas-pracy-apk --yes --cleanup-tag || true
+          gh release create czas-pracy-apk CzasPracy.apk --target "$GITHUB_SHA" \
+            --title "Czas pracy (aplikacja na Androida)" --notes-file ci/release-notes.md --latest=false
+
+      - name: Wyniki do gałęzi czas-pracy-ci
+        if: always()
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out
+          cp -r smoke out/ 2>/dev/null || true
+          cp build.log ci-logic.log CzasPracy.apk out/ 2>/dev/null || true
+          printf '{"sha":"%s","run":"%s","smoke":"%s","time":"%s"}\n' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" \
+            "${{ steps.smoke.outcome }}" "$(date -u +%FT%TZ)" > out/status.json
+          cd out
+          git init -q -b czas-pracy-ci
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "CI ${GITHUB_SHA::7} (run $GITHUB_RUN_NUMBER)"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" czas-pracy-ci
