@@ -915,7 +915,11 @@
     var f = A[b.getAttribute('data-a')];
     if (f) { e.preventDefault(); f(b); }
   });
-  document.addEventListener('touchstart', function () { touching = true; }, { passive: true });
+  document.addEventListener('touchstart', function (e) {
+    touching = true;
+    // dotknięcie gdzie indziej chowa komunikat, żeby nie zasłaniał przycisków
+    if ($('#toast').classList.contains('show') && !e.target.closest('#toast')) hideToast();
+  }, { passive: true });
   document.addEventListener('touchend', function () { setTimeout(function () { touching = false; }, 400); }, { passive: true });
   document.addEventListener('touchcancel', function () { touching = false; }, { passive: true });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) render(); });

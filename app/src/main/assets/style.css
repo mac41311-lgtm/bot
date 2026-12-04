@@ -300,6 +300,30 @@ small { font-size: .62em; font-weight: 500; margin-left: .12em; letter-spacing: 
   .mbtn b { font-size: 40px; }
   .mbtn span { font-size: 28px; }
 }
+/* niskie ekrany: przycisk Koniec ma się zmieścić bez przewijania */
+@media (max-height: 700px) {
+  #view { padding-top: 6px; }
+  .dayhead { padding: 2px 0 0; }
+  .dayhead h1 { font-size: 24px; }
+  .bal { margin: 10px 0 12px; }
+  .bal .num { font-size: 40px; }
+  .stencil { margin: 8px 0 6px; padding: 10px 14px 12px; border-width: 6px; }
+  .stencil .lbl { font-size: 14px; }
+  .stencil .exit { font-size: 78px; margin: 2px 0 4px; }
+  .stencil.free .exit { font-size: 70px; }
+  .stencil .cnt { font-size: 20px; }
+  .meta { font-size: 14px; }
+  .use { margin-top: 12px; }
+  .use .lbl { margin-bottom: 6px; }
+  .grid { gap: 6px; }
+  .tile { min-height: 46px; font-size: 18px; }
+  .after { margin-top: 8px; font-size: 15px; }
+  .end { margin-top: 14px; }
+  .mbtn { min-height: 66px; }
+  .mbtn span { font-size: 27px; }
+  .mbtn b { font-size: 37px; }
+  .chips { margin-top: 12px; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }

@@ -18,9 +18,15 @@ sleep 10
 
 shot 01_powitanie
 tap "Gotowe" ui_01;   shot 02_dzis
-tap "Start" ui_02;    shot 03_po_starcie
+dumpui() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb pull /sdcard/ui.xml "$OUT/$1.xml" > /dev/null 2>&1; }
+# start "teraz" (żeby test nie zależał od godziny, o której ruszy)
+dumpui ui_02a
+if grep -q 'text="Teraz' "$OUT/ui_02a.xml"; then tap "Teraz" ui_02; else tap "Start" ui_02; fi
+shot 03_po_starcie
 tap "30 min" ui_03;   shot 04_odbior
 tap "Koniec" ui_04;   shot 05_koniec
+dumpui ui_05k
+adb shell dumpsys alarm | grep -c "$PKG" > "$OUT/alarm_po_koncu.txt" || true
 tap "Historia" ui_05; shot 06_historia
 
 # czy dane przetrwają zamknięcie aplikacji
@@ -42,5 +48,8 @@ FAIL=0
 grep -q "Success" "$OUT/install.txt" || { echo "BŁĄD: instalacja"; FAIL=1; }
 grep -A3 "FATAL EXCEPTION" "$OUT/logcat_full.txt" | grep -q "Process: $PKG" && { echo "BŁĄD: aplikacja się zamknęła"; FAIL=1; }
 grep -q "JS ERROR" "$OUT/logcat.txt" && { echo "BŁĄD: błąd w skrypcie strony"; FAIL=1; }
+grep -q "Dziś przepracowane" "$OUT/ui_05k.xml" || { echo "BŁĄD: Koniec nie zamknął dnia"; FAIL=1; }
+grep -q "Dziś przepracowane" "$OUT/ui_07.xml" || { echo "BŁĄD: dane nie przetrwały restartu"; FAIL=1; }
+[ "$(cat "$OUT/alarm_po_koncu.txt" 2>/dev/null)" = "0" ] || { echo "BŁĄD: budzik został po końcu dnia"; FAIL=1; }
 echo "FAIL=$FAIL" | tee "$OUT/result.txt"
 exit $FAIL

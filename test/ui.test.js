@@ -140,6 +140,18 @@ const URL = 'file://' + path.resolve(__dirname, '../app/src/main/assets/index.ht
   assert.equal(await p.locator('.stencil .exit').innerText(), '2:15');
   await p.context().close();
 
+  // --- mały ekran (320x592): Koniec ma być widoczny bez przewijania ---
+  p = await phone('2026-12-04T06:48:00+01:00');
+  await p.setViewportSize({ width: 320, height: 592 });
+  await p.click('.sbtn[data-a="sheetClose"]');
+  await p.click('.mbtn.go');
+  await p.click('.tile[data-v="30"]');
+  await p.waitForTimeout(200);
+  await shot(p, '17_maly_ekran');
+  const kb = await p.locator('.mbtn.stop').boundingBox(), tb = await p.locator('#tabs').boundingBox();
+  assert.ok(kb.y + kb.height <= tb.y, 'Koniec zasłonięty: ' + JSON.stringify(kb) + ' pasek ' + tb.y);
+  await p.context().close();
+
   await browser.close();
   if (errors.length) { console.error('Błędy w konsoli:\n' + errors.join('\n')); process.exit(1); }
   console.log('UI OK, zrzuty w ' + OUT);
