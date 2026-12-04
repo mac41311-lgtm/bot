@@ -173,6 +173,7 @@ const URL = 'file://' + path.resolve(__dirname, '../app/src/main/assets/index.ht
   await p.waitForTimeout(200);
   await shot(p, '32_urlop_i_L4');
   assert.ok((await text(p)).includes('10–16 grudnia'), await text(p));
+  assert.ok((await text(p)).includes('L4, w tym 5 roboczych'), await text(p));
   await p.click('#tabs [data-v="hist"]');
   await p.waitForTimeout(150);
   await shot(p, '33_kalendarz', true);

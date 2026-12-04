@@ -241,7 +241,7 @@
     if (!carryAuto) carry = conf.carry;
     else if (depth < 6 && (st.vacYears[y - 1] || hasVacIn(st, y - 1))) carry = Math.max(0, vacYear(st, y - 1, now, depth + 1).left);
     else carry = 0;
-    var used = 0, od = 0, planned = 0, counts = { sick: 0, otOff: 0, other: 0 };
+    var used = 0, od = 0, planned = 0, counts = { sick: 0, sickWork: 0, otOff: 0, other: 0 };
     var today = now ? now.key : keyOf(new Date());
     for (var k in st.days) {
       if (k.slice(0, 4) !== String(y)) continue;
@@ -250,7 +250,10 @@
         used++;
         if (t === 'vacOD') od++;
         if (k > today) planned++;
-      } else if (counts[t] != null) counts[t]++;
+      } else if (counts[t] != null) {
+        counts[t]++;
+        if (t === 'sick' && isWorkday(k, st)) counts.sickWork++;
+      }
     }
     var total = days + carry;
     return {

@@ -426,3 +426,5 @@ small { font-size: .62em; font-weight: 500; margin-left: .12em; letter-spacing: 
 .two, .hmsel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .field input, .field select { min-width: 0; max-width: 100%; }
 #sheet .panel { overflow-x: hidden; }
+
+.stats .sub { font-size: 13px; color: var(--muted); margin-top: 2px; }

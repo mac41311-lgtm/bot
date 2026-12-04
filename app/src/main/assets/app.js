@@ -266,7 +266,8 @@
     }
     if (d.type === 'otOff') out += '<p class="meta">Odebrane z nadgodzin: ' + L.dur(d.norm != null ? d.norm : state.settings.normMin) + '.</p>';
     var g = L.absenceGroups(state, +k.slice(0, 4)).filter(function (x) { return x.keys.indexOf(k) >= 0; })[0];
-    if (g && g.keys.length > 1) out += '<p class="meta">Cały okres: ' + rangeTxt(g.from, g.to) + ' (' + g.keys.length + ' ' + dni(g.keys.length) + ').</p>';
+    if (g && g.keys.length > 1) out += '<p class="meta">Cały okres: ' + rangeTxt(g.from, g.to) + ' (' + g.keys.length + ' ' + dni(g.keys.length) +
+      (g.type === 'sick' ? ', w tym ' + workCount(g.keys) + ' roboczych' : '') + ').</p>';
     out += '<div class="fix"><p class="lbl">Pomyłka?</p><div class="chips">' +
       (g && g.keys.length > 1 ? '<button class="chip" data-a="absGroup" data-v="' + g.from + '" data-t="' + g.type + '">Zmień okres</button>' : '') +
       '<button class="chip" data-a="edit" data-k="' + k + '">Zmień dzień</button>' +
@@ -403,7 +404,10 @@
       (v.planned ? ', w tym zaplanowane: ' + v.planned : '') + '</p></section>';
     out += '<section class="stats"><div><p class="lbl">Wzięty urlop</p><p class="v">' + v.used + '</p></div>' +
       '<div><p class="lbl">Na żądanie</p><p class="v' + (v.od > 4 ? ' neg' : '') + '">' + v.od + '<small>z 4</small></p></div>' +
-      '<div><p class="lbl">L4</p><p class="v">' + c.sick + '<small>' + dni(c.sick) + '</small></p></div></section>';
+      '<div><p class="lbl">L4</p><p class="v">' + c.sick + '<small>' + dni(c.sick) + '</small></p>' +
+      (c.sick ? '<p class="sub">w tym ' + c.sickWork + ' roboczych</p>' : '') + '</div></section>';
+    if (c.sick) out += '<p class="counts">L4 liczy się w dniach kalendarzowych (tak jak chorobowe i limit 33 dni w roku), ' +
+      'ale widzisz też, ile z nich to dni robocze.</p>';
     out += '<button class="mbtn sun" data-a="absAdd"><span>Dodaj urlop, L4 albo wolne</span><b>+</b></button>';
     var gs = L.absenceGroups(state, y);
     if (gs.length) {
@@ -411,6 +415,7 @@
       gs.slice().reverse().forEach(function (g) {
         out += '<button class="hrow vg" data-a="absGroup" data-v="' + g.from + '" data-t="' + g.type + '"><span class="hd"><b>' + g.keys.length +
           '</b><i>' + dni(g.keys.length) + '</i></span><span class="hm">' + rangeTxt(g.from, g.to) + '<small>' + L.TYPES[g.type] +
+          (g.type === 'sick' ? ', w tym ' + workCount(g.keys) + ' roboczych' : '') +
           (g.from > n.key ? ', zaplanowane' : '') + '</small></span><span class="hv tag-' + g.type + '"></span></button>';
       });
       out += '</section>';
@@ -863,6 +868,8 @@
     });
   }
 
+  function workCount(keys) { return keys.filter(function (k) { return L.isWorkday(k, state); }).length; }
+
   function findGroup(from, type) {
     return L.absenceGroups(state, +from.slice(0, 4)).filter(function (x) { return x.from === from && x.type === type; })[0];
   }
@@ -933,6 +940,7 @@
     var note = (state.days[g.from] || {}).note || '';
     var list = g.keys.map(function (k) { return '<li>' + cap(L.WD_SHORT[L.dateOf(k).getDay()]) + ' ' + fmtDay(k) + '</li>'; }).join('');
     openSheet(L.TYPES[g.type] + ': ' + rangeTxt(g.from, g.to), '<p class="hint">' + g.keys.length + ' ' + dni(g.keys.length) +
+      (g.type === 'sick' ? ', w tym ' + workCount(g.keys) + ' roboczych' : '') +
       (note ? ', ' + esc(note) : '') + '.</p><ul class="days">' + list + '</ul>' +
       '<button class="sbtn main wide" data-a="absEdit" data-v="' + g.from + '" data-t="' + g.type + '">Zmień daty</button>' +
       '<button class="sbtn danger wide" data-a="absDel" data-v="' + g.keys.join(',') + '">Usuń cały okres</button>', null);
@@ -944,7 +952,7 @@
       '<li><b>Rano START, po pracy KONIEC.</b> W aplikacji albo na widżecie. Zapomnisz KONIEC? Dzień zamknie się sam o planowanej godzinie wyjścia. Zapomnisz START? Dodaj dzień w Historii.</li>' +
       '<li><b>Pomyłka?</b> Po każdym dotknięciu przez kilka sekund jest „Cofnij”. Później: na ekranie Dziś przyciski pod „Pomyłka?”, a każdy dzień poprawisz albo usuniesz w Historii (dotknij go w kalendarzu).</li>' +
       '<li><b>Odbiór nadgodzin:</b> „Odbierz nadgodziny” pokaże, o której wychodzisz. Zaznacz kilka dni, żeby je rozłożyć.</li>' +
-      '<li><b>Urlop, L4, inne wolne:</b> zakładka „Urlop i L4” → „Dodaj” → od–do. Okres zmienisz albo usuniesz jednym dotknięciem. L4 liczy się w dniach kalendarzowych, urlop w roboczych.</li>' +
+      '<li><b>Urlop, L4, inne wolne:</b> zakładka „Urlop i L4” → „Dodaj” → od–do. Okres zmienisz albo usuniesz jednym dotknięciem. Urlop liczy się w dniach roboczych. L4 w kalendarzowych, bo tak liczy się chorobowe i limit 33 dni w roku; obok widać, ile z nich to dni robocze.</li>' +
       '<li><b>Powiadomienie</b> „Możesz wychodzić” przyjdzie samo, nawet przy zamkniętej aplikacji. Widżet odświeża się sam.</li>' +
       '<li><b>Kopia zapasowa</b> (Ustawienia): wyślij ją sobie co jakiś czas. Bez niej dane znikną po odinstalowaniu aplikacji.</li></ul>', null);
   }
