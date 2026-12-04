@@ -4,6 +4,8 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.NotificationManager;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -109,6 +111,20 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void save(String json) {
             prefs().edit().putString("data", json).commit();
+            CzasWidget.updateAll(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public boolean pinWidget() {
+            if (Build.VERSION.SDK_INT < 26) return false;
+            AppWidgetManager m = getSystemService(AppWidgetManager.class);
+            if (m == null || !m.isRequestPinAppWidgetSupported()) return false;
+            return m.requestPinAppWidget(new ComponentName(MainActivity.this, CzasWidget.class), null, null);
+        }
+
+        @JavascriptInterface
+        public int widgetCount() {
+            return CzasWidget.count(MainActivity.this);
         }
 
         @JavascriptInterface

@@ -85,5 +85,6 @@ public class ExitReceiver extends BroadcastReceiver {
         } catch (SecurityException e) {
             Log.w(MainActivity.TAG, "notify", e);
         }
+        CzasWidget.updateAll(c);   // widżet pokaże „Możesz wychodzić”
     }
 }

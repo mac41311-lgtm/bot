@@ -8,6 +8,10 @@ import time
 import xml.etree.ElementTree as ET
 
 want, out = sys.argv[1], sys.argv[2]
+# "~tekst" = bez rozróżniania wielkości liter (np. przyciski systemowe "Add" / "ADD")
+ci = want.startswith('~')
+if ci:
+    want = want[1:]
 TABS = ('Dziś', 'Historia', 'Urlopy', 'Ustawienia')
 
 
@@ -37,7 +41,7 @@ for attempt in range(6):
             continue
         if label in TABS and n.get('clickable') == 'true':
             bar_top = b[1] if bar_top is None else min(bar_top, b[1])
-        if label.startswith(want):
+        if (label.lower().startswith(want.lower()) if ci else label.startswith(want)):
             score = (0 if n.get('clickable') == 'true' else 1, len(label))
             found.append((score, b, label))
     if found:

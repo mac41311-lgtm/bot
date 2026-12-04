@@ -48,4 +48,19 @@ android {
         checkReleaseBuilds false
         abortOnError false
     }
+
+    testOptions {
+        unitTests.all {
+            testLogging {
+                events 'passed', 'failed'
+                exceptionFormat 'full'
+            }
+        }
+    }
+}
+
+dependencies {
+    // tylko testy: porównanie obliczeń widżetu (Java) z aplikacją (JS)
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
 }

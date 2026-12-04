@@ -163,4 +163,41 @@ t('podsumowanie miesiąca', () => {
   assert.equal(m.worked, 930); assert.equal(m.plus, 30); assert.equal(m.minus, -60); assert.equal(m.vac, 1);
 });
 
+t('rozkładanie nadgodzin', () => {
+  assert.deepEqual(L.spread(150, 3), [50, 50, 50]);
+  assert.deepEqual(L.spread(100, 3), [35, 35, 30]);
+  assert.deepEqual(L.spread(103, 3), [38, 35, 30]);
+  assert.deepEqual(L.spread(30, 1), [30]);
+  assert.deepEqual(L.spread(7, 2), [7, 0]);
+  [[150, 4], [17, 5], [480, 2], [1, 1], [0, 3]].forEach(([tot, n]) =>
+    assert.equal(L.spread(tot, n).reduce((a, b) => a + b, 0), tot, tot + '/' + n));
+});
+t('kolejne dni robocze', () => {
+  assert.deepEqual(L.nextWorkdays(st(), K, 4), [K, '2026-12-07', '2026-12-08', '2026-12-09']);
+  assert.deepEqual(L.nextWorkdays(st(), '2026-12-23', 3), ['2026-12-23', '2026-12-28', '2026-12-29']);
+});
+t('podgląd planu: start 7:00, 2 h 30 min na 3 dni', () => {
+  const s = st();
+  const r = L.planPreview(s, [K, '2026-12-07', '2026-12-08'], 150, '07:00', at(K, '06:30'));
+  assert.deepEqual(r.map(x => x.use), [50, 50, 50]);
+  assert.deepEqual(r.map(x => L.hm(x.exit)), ['14:10', '14:10', '14:10']);
+});
+t('podgląd planu: dziś trwa – liczy od prawdziwego startu', () => {
+  const s = st({ [K]: W('06:00') });
+  const r = L.planPreview(s, [K], 150, '07:00', at(K, '09:00'));
+  assert.ok(r[0].open); assert.equal(L.hm(r[0].exit), '11:30');
+});
+t('podgląd planu: za dużo na jeden dzień = cały dzień wolny', () => {
+  const r = L.planPreview(st(), ['2026-12-07'], 600, '07:00', at(K, '09:00'));
+  assert.equal(r[0].use, 480); assert.ok(r[0].full); assert.ok(r[0].capped);
+});
+t('plany: lista i sprzątanie starych', () => {
+  const s = st({ '2026-12-03': { type: 'work', plan: 30 }, [K]: { type: 'work', plan: 40 }, '2026-12-07': { type: 'work', plan: 50 } });
+  assert.deepEqual(L.plans(s, at(K, '06:00')).map(p => p.key + ':' + p.min), [K + ':40', '2026-12-07:50']);
+  assert.ok(L.isPlan(s.days[K]));
+  assert.equal(L.calc(K, s.days[K], s, at(K, '06:00')).diff, 0);   // plan nie zmienia salda
+  assert.ok(L.prunePlans(s, at(K, '06:00')));
+  assert.ok(!s.days['2026-12-03']);
+});
+
 console.log(passed + ' testów OK' + (process.exitCode ? ' (są błędy)' : ''));

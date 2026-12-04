@@ -45,6 +45,28 @@ sleep 6
 shot 07_po_restarcie
 dumpui ui_07
 
+# --- widżet: czyste dane, dodanie widżetu przyciskiem w aplikacji, START i KONIEC z ekranu głównego ---
+tap "Ustawienia" ui_10
+tap "Usuń wszystkie dane" ui_11
+tap "Usuń wszystko" ui_12
+sleep 1
+tap "Widżet na ekranie" ui_13
+sleep 3
+shot 09_prosba_o_widzet
+tap "~add" ui_14
+sleep 3
+adb shell input keyevent KEYCODE_HOME
+sleep 3
+shot 10_ekran_glowny
+dumpui ui_15
+WUI=0
+if grep -q 'text="START"' "$OUT/ui_15.xml"; then
+  WUI=1
+  tap "START" ui_16;  sleep 2; shot 11_widzet_po_starcie; dumpui ui_17
+  tap "KONIEC" ui_18; sleep 2; shot 12_widzet_po_koncu;   dumpui ui_19
+fi
+echo "widget_ui=$WUI" > "$OUT/widget.txt"
+
 # powiadomienie: wywołaj odbiornik tak, jak zrobi to budzik o godzinie wyjścia
 adb root > /dev/null 2>&1; sleep 4; adb wait-for-device
 adb shell "am broadcast -n $PKG/.ExitReceiver --es title 'Mozesz wychodzic' --es text 'Koniec pracy o 14:00, test'" > "$OUT/broadcast.txt" 2>&1
@@ -55,6 +77,16 @@ rm -f "$OUT/notif_full.txt"
 adb shell cmd statusbar expand-notifications > /dev/null 2>&1; sleep 2
 shot 08_powiadomienie
 adb shell cmd statusbar collapse > /dev/null 2>&1
+
+# widżet bez ekranu głównego (gdyby launcher go nie położył): te same akcje bezpośrednio
+if [ "$WUI" = "0" ]; then
+  adb shell "am broadcast -n $PKG/.WidgetAkcja -a pl.czaspracy.START" >> "$OUT/widget.txt" 2>&1; sleep 2
+  adb shell "am broadcast -n $PKG/.WidgetAkcja -a pl.czaspracy.KONIEC" >> "$OUT/widget.txt" 2>&1; sleep 2
+fi
+adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1
+sleep 5
+shot 13_aplikacja_po_widzecie
+dumpui ui_20
 
 adb shell dumpsys alarm > "$OUT/alarm_full.txt" 2>&1
 grep -n -A4 "$PKG" "$OUT/alarm_full.txt" > "$OUT/alarm.txt" || true
@@ -70,5 +102,11 @@ grep -q "Dziś przepracowane" "$OUT/ui_05k.xml" || { echo "BŁĄD: Koniec nie za
 grep -q "Dziś przepracowane" "$OUT/ui_07.xml" || { echo "BŁĄD: dane nie przetrwały restartu"; FAIL=1; }
 [ "$(cat "$OUT/alarm_po_koncu.txt" 2>/dev/null)" = "0" ] || { echo "BŁĄD: budzik został po końcu dnia"; FAIL=1; }
 [ "$(cat "$OUT/notif_count.txt" 2>/dev/null)" != "0" ] || { echo "BŁĄD: powiadomienie się nie pokazało"; FAIL=1; }
+if [ "$WUI" = "1" ]; then
+  grep -q 'text="KONIEC"' "$OUT/ui_17.xml" || { echo "BŁĄD: widżet nie pokazał KONIEC po starcie"; FAIL=1; }
+  grep -qE 'Wychodzisz o|Możesz wychodzić|Dzień wolny' "$OUT/ui_17.xml" || { echo "BŁĄD: widżet bez godziny wyjścia"; FAIL=1; }
+  grep -q 'Dziś przepracowane' "$OUT/ui_19.xml" || { echo "BŁĄD: widżet nie zamknął dnia"; FAIL=1; }
+fi
+grep -q "Dziś przepracowane" "$OUT/ui_20.xml" || { echo "BŁĄD: aplikacja nie widzi dnia zapisanego widżetem"; FAIL=1; }
 echo "FAIL=$FAIL" | tee "$OUT/result.txt"
 exit $FAIL

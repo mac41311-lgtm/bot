@@ -140,6 +140,64 @@ const URL = 'file://' + path.resolve(__dirname, '../app/src/main/assets/index.ht
   assert.equal(await p.locator('.stencil .exit').innerText(), '2:15');
   await p.context().close();
 
+  // --- odbiór nadgodzin: zaczynam o 7:00, odbieram wszystko dziś ---
+  p = await phone('2026-12-04T06:30:00+01:00');
+  await p.selectOption('#w-bal-h', '2');
+  await p.selectOption('#w-bal-m', '30');
+  await p.click('[data-a="sheetOk"]');
+  await p.waitForTimeout(200);
+  await shot(p, '20_start_z_odbiorem');
+  await p.click('.mbtn.blue');
+  await p.waitForTimeout(250);
+  await p.fill('#pl-start', '07:00');
+  await p.dispatchEvent('#pl-start', 'change');
+  await p.waitForTimeout(100);
+  await shot(p, '21_odbior_dzis');
+  assert.equal(await p.locator('#pl-out .exit').innerText(), '12:30');
+  await p.click('[data-a="pStart"]');
+  await p.waitForTimeout(800);
+  await shot(p, '22_po_starcie_z_odbiorem');
+  assert.equal(await p.locator('.stencil .exit').innerText(), '12:30');
+  assert.ok((await text(p)).includes('Zostanie Ci 0 min'), await text(p));
+  await p.context().close();
+
+  // --- rozłożenie 2 h 30 min na 3 dni ---
+  p = await phone('2026-12-04T06:30:00+01:00');
+  await p.selectOption('#w-bal-h', '2');
+  await p.selectOption('#w-bal-m', '30');
+  await p.click('[data-a="sheetOk"]');
+  await p.waitForTimeout(200);
+  await p.click('.mbtn.blue');
+  await p.fill('#pl-start', '07:00');
+  await p.dispatchEvent('#pl-start', 'change');
+  await p.click('[data-a="pDay"][data-k="2026-12-07"]');
+  await p.click('[data-a="pDay"][data-k="2026-12-08"]');
+  await p.waitForTimeout(150);
+  await shot(p, '23_rozloz_na_3_dni');
+  assert.equal(await p.locator('.prow').count(), 3);
+  assert.deepEqual(await p.locator('.prow b').allInnerTexts(), ['14:10', '14:10', '14:10']);
+  await p.click('[data-a="pSave"]');
+  await p.waitForTimeout(250);
+  await shot(p, '24_plan_zapisany');
+  t = await text(p);
+  assert.ok(t.includes('Plan na dziś: odbierasz 50 min'), t);
+  assert.ok(t.includes('W planie: pn 7.12 50 min, wt 8.12 50 min'), t);
+  await p.click('.mbtn.go');                      // Start 06:00 – plan dnia od razu się liczy
+  await p.waitForTimeout(800);
+  assert.equal(await p.locator('.stencil .exit').innerText(), '13:10');
+  await p.click('#tabs [data-v="hist"]');
+  await p.waitForTimeout(150);
+  await shot(p, '25_historia_z_planem');
+  assert.equal(await p.locator('.hrow.t-plan').count(), 2);
+  // ponowne otwarcie planu pokazuje zapisane dni; „Usuń plan” je kasuje
+  await p.click('.hrow.t-plan >> nth=0');
+  await p.waitForTimeout(200);
+  assert.equal(await p.locator('#pl-days .chip.on').count(), 3);
+  await p.click('[data-a="pClear"]');
+  await p.waitForTimeout(200);
+  assert.equal(await p.locator('.hrow.t-plan').count(), 0);
+  await p.context().close();
+
   // --- mały ekran (320x592): Koniec ma być widoczny bez przewijania ---
   p = await phone('2026-12-04T06:48:00+01:00');
   await p.setViewportSize({ width: 320, height: 592 });

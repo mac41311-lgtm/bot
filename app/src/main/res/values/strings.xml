@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Czas pracy</string>
+    <string name="widget_name">Czas pracy: start i koniec</string>
+    <string name="widget_desc">START i KONIEC bez otwierania aplikacji</string>
 </resources>

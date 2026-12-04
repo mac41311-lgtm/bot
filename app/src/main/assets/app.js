@@ -55,8 +55,14 @@
     var raw = nLoad();
     if (!raw) { try { raw = localStorage.getItem('czaspracy') || ''; } catch (e) { } }
     if (!raw) return null;
-    try { return L.normalize(JSON.parse(raw)); } catch (e) { return null; }
+    try {
+      var st = L.normalize(JSON.parse(raw));
+      L.prunePlans(st, now());
+      return st;
+    } catch (e) { return null; }
   }
+  // dane mogły się zmienić poza aplikacją (widżet) – wczytaj je jeszcze raz
+  function reload() { var st = load(); if (st) state = st; }
   function save() {
     var raw = JSON.stringify(state);
     nSave(raw);
@@ -113,13 +119,40 @@
     else if (day && day.start) out += blockDone(L.calc(n.key, day, state, n), bal, n);
     else out += blockStart(bal, n);
     out += vacLine(n);
+    out += widgetCard();
     return out;
+  }
+
+  function dayLabel(k, n) {
+    if (k === n.key) return 'Dziś';
+    if (k === L.addDays(n.key, 1)) return 'Jutro';
+    return fmtDayW(k);
+  }
+
+  // przyszłe plany odbioru (bez dzisiejszego)
+  function planLine(n) {
+    var ps = L.plans(state, n).filter(function (p) { return p.key !== n.key; });
+    if (!ps.length) return '';
+    return '<button class="planline" data-a="plan">W planie: ' + ps.slice(0, 4).map(function (p) {
+      return dayLabel(p.key, n).toLowerCase() + ' ' + L.dur(p.min);
+    }).join(', ') + (ps.length > 4 ? '…' : '') + '</button>';
+  }
+
+  function widgetCard() {
+    if (!N || !N.pinWidget || state.meta.widgetHint) return '';
+    try { if (N.widgetCount && N.widgetCount() > 0) return ''; } catch (e) { }
+    return '<section class="newcard"><p><b>Nowość:</b> START i KONIEC prosto z ekranu głównego telefonu, bez otwierania aplikacji.</p>' +
+      '<div class="chips"><button class="chip" data-a="widgetAdd">Dodaj widżet</button>' +
+      '<button class="chip ghost" data-a="widgetHintOff">Nie teraz</button></div></section>';
   }
 
   function blockStart(bal, n) {
     var o = L.startOptions(state, n), nowHM = L.hm(n.min);
-    var out = balBlock(bal) + '<section class="start">';
+    var today = state.days[n.key];
+    var todayPlan = L.isPlan(today) ? today.plan : 0;
+    var out = balBlock(bal) + planLine(n) + '<section class="start">';
     if (!L.isWorkday(n.key, state)) out += '<p class="note">Jeśli dziś przyjdziesz, cały czas pracy policzy się jako nadgodziny.</p>';
+    if (todayPlan) out += '<p class="note">Plan na dziś: odbierasz ' + L.dur(todayPlan) + '. Start od razu to uwzględni.</p>';
     if (o.primary) out += mbtn('go', 'start', 'Start', o.primary.hm, 'data-k="' + o.primary.key + '" data-t="' + o.primary.hm + '"');
     else out += mbtn('go', 'start', 'Start', nowHM, 'data-k="' + n.key + '" data-t="' + nowHM + '"');
     out += '<div class="chips">';
@@ -129,7 +162,12 @@
       out += '<button class="chip" data-a="start" data-k="' + x.key + '" data-t="' + x.hm + '">' + (rel ? rel + ' ' : '') + x.hm + '</button>';
     });
     if (o.primary) out += '<button class="chip" data-a="start" data-k="' + n.key + '" data-t="' + nowHM + '">Teraz ' + nowHM + '</button>';
-    out += '<button class="chip ghost" data-a="startOther">Inna godzina</button></div></section>';
+    out += '<button class="chip ghost" data-a="startOther">Inna godzina</button></div>';
+    if (bal > 0 || L.plans(state, n).length) {
+      out += '<button class="mbtn blue" data-a="plan"><span>Odbierz nadgodziny<small>' +
+        (bal > 0 ? 'masz ' + L.dur(bal) + ', policz, o której wyjdziesz' : 'zmień plan odbioru') + '</small></span><b>›</b></button>';
+    }
+    out += '</section>';
     var lc = L.lastClosed(state, n, 14 * 60);
     if (lc && lc.key !== n.key) {
       out += '<p class="last">Ostatnia zmiana: ' + L.hm(lc.start) + '–' + L.hm(lc.end) + ', ' +
@@ -178,7 +216,7 @@
       if (!c.use) out += '<p class="after">' + (bal >= 0 ? 'Masz ' + L.dur(bal) + ' nadgodzin.' : 'Do odrobienia: ' + L.dur(-bal) + '.') + '</p>';
       else if (after >= 0) out += '<p class="after">Zostanie Ci ' + L.dur(after) + '.</p>';
       else out += '<p class="after neg">Zabraknie ' + L.dur(-after) + ', będzie do odrobienia.</p>';
-      out += '</section>';
+      out += '<button class="linkbtn" data-a="plan">Rozłóż nadgodziny na kilka dni</button>' + planLine(n) + '</section>';
 
       out += '<section class="end">' + (toStart > 0 ? '' : mbtn('stop', 'end', 'Koniec', nowHM, 'data-t="now"'));
       if (left < -5) out += '<button class="mbtn2" data-a="end" data-t="plan">Wyszedłem o ' + L.hm(c.planned) + '</button>';
@@ -269,6 +307,8 @@
     var head = '<span class="hd"><b>' + dt.getDate() + '</b><i>' + L.WD_SHORT[dt.getDay()] + '</i></span>';
     if (!d) return '<button class="hrow empty" data-a="edit" data-k="' + k + '">' + head +
       '<span class="hm">Brak wpisu<small>Dotknij, żeby uzupełnić</small></span><span class="hv">+</span></button>';
+    if (L.isPlan(d)) return '<button class="hrow t-plan" data-a="plan">' + head + '<span class="hm">Plan: odbiór ' + L.dur(d.plan) +
+      '<small>' + (k === n.key ? 'na dziś, uwzględni się przy starcie' : 'zaplanowane') + '</small></span><span class="hv tag-plan"></span></button>';
     var c = L.calc(k, d, state, n), mid, val = '', vc = '';
     var note = d.note ? esc(d.note) : '';
     if (c.type === 'work') {
@@ -379,6 +419,8 @@
       '<button class="srow" data-a="notifToggle"><span>Powiadomienie o wyjściu<small>' + notifHint + '</small></span>' +
       '<i class="switch' + (s.notify ? ' on' : '') + '" role="switch" aria-checked="' + !!s.notify + '"></i></button>' +
       srow('setBalance', 'Saldo nadgodzin', (bal < 0 ? '−' : '') + L.dur(Math.abs(bal)), 'ustaw, jeśli nie zgadza się z kadrami') +
+      (N && N.pinWidget ? srow('widgetAdd', 'Widżet na ekranie głównym', widgetCount() > 0 ? 'dodany' : 'dodaj',
+        'START i KONIEC bez otwierania aplikacji') : '') +
       srow('backup', 'Kopia zapasowa', 'wyślij / wczytaj') + '</section>' +
       '<button class="addrow danger" data-a="resetAsk">Usuń wszystkie dane</button>' +
       '<p class="foot">Dane są zapisane tylko w tym telefonie.' + (N && N.version ? ' Wersja ' + esc(N.version()) + '.' : '') + '</p>';
@@ -413,7 +455,7 @@
 
   function doStart(k, t, force) {
     var prev = state.days[k];
-    if (!force && prev && (prev.start || (prev.type && prev.type !== 'work'))) {
+    if (!force && prev && !L.isPlan(prev) && (prev.start || (prev.type && prev.type !== 'work'))) {
       sheetConfirm('Nadpisać wpis z ' + fmtDay(k) + '?', 'Ten dzień ma już wpis (' + (prev.start ? 'start ' + prev.start : L.TYPES[prev.type]) +
         '). Start ' + t + ' go zastąpi.', 'Nadpisz', function () { doStart(k, t, true); });
       return;
@@ -421,10 +463,10 @@
     fresh = true;
     commit(function () {
       state.days[k] = {
-        type: 'work', start: t, end: null, use: 0, norm: L.defaultNorm(k, state),
+        type: 'work', start: t, end: null, use: L.isPlan(prev) ? prev.plan : 0, norm: L.defaultNorm(k, state),
         brk: state.settings.breakMin, note: prev && prev.note ? prev.note : ''
       };
-    }, 'Zapisano start ' + t);
+    }, 'Zapisano start ' + t + (L.isPlan(prev) ? ', odbierasz ' + L.dur(prev.plan) : ''));
     buzz();
     askNotif();
   }
@@ -578,6 +620,33 @@
       closeSheet();
       commit(function () { state = L.normalize(s); state.meta.welcomed = true; }, 'Wczytano kopię (' + Object.keys(state.days).length + ' dni)');
     },
+    plan: function () { sheetPlan(); },
+    pDay: function (b) {
+      var k = b.getAttribute('data-k'), i = pl.sel.indexOf(k);
+      if (i >= 0) pl.sel.splice(i, 1); else pl.sel.push(k);
+      planRender();
+    },
+    pAmt: function (b) {
+      var v = b.getAttribute('data-v');
+      pl.other = v === 'other';
+      if (!pl.other) pl.amt = v === 'all' ? 'all' : +v;
+      planRender();
+    },
+    pSave: function () { planApply(false); },
+    pStart: function () { planApply(true); },
+    pClear: function () {
+      closeSheet();
+      commit(function () { L.plans(state, now()).forEach(function (p) { clearPlan(p.key); }); }, 'Usunięto plan odbioru');
+    },
+    widgetAdd: function () {
+      var ok = false;
+      try { ok = !!N.pinWidget(); } catch (e) { }
+      state.meta.widgetHint = true;
+      save();
+      render();
+      if (!ok) sheetWidgetHelp();
+    },
+    widgetHintOff: function () { state.meta.widgetHint = true; save(); render(); },
     resetAsk: function () {
       sheetConfirm('Usunąć wszystkie dane?', 'Znikną wszystkie dni, urlopy i saldo. Przez kilka sekund będzie można to cofnąć.', 'Usuń wszystko', function () {
         commit(function () { state = L.newState(); state.meta.welcomed = true; }, 'Usunięto wszystkie dane');
@@ -870,6 +939,158 @@
       '<button class="sbtn wide" data-a="importDo">Wczytaj kopię</button>', null);
   }
 
+  /* ---------- odbiór i rozłożenie nadgodzin ---------- */
+  var pl = null;
+
+  function widgetCount() { try { return N && N.widgetCount ? N.widgetCount() : 0; } catch (e) { return 0; } }
+
+  function clearPlan(k) {
+    var d = state.days[k];
+    if (!L.isPlan(d)) return;
+    if (d.note) delete d.plan; else delete state.days[k];
+  }
+
+  // najczęstsza godzina startu z ostatnich dni
+  function usualStart() {
+    var cnt = {}, best = null;
+    Object.keys(state.days).sort().slice(-40).forEach(function (k) {
+      var d = state.days[k];
+      if ((d.type || 'work') === 'work' && d.start) cnt[d.start] = (cnt[d.start] || 0) + 1;
+    });
+    Object.keys(cnt).forEach(function (t) { if (!best || cnt[t] > cnt[best]) best = t; });
+    return best;
+  }
+
+  // dni do wyboru: trwająca zmiana + kolejne dni robocze bez innych wpisów
+  function planCandidates(n) {
+    var cur = L.currentOpen(state, n), out = [];
+    if (cur && cur.norm > 0) out.push(cur.key);
+    L.nextWorkdays(state, n.key, 16).forEach(function (k) {
+      if (out.length >= 8 || out.indexOf(k) >= 0) return;
+      var d = state.days[k];
+      if (!d || L.isPlan(d) || ((d.type || 'work') === 'work' && !d.start)) out.push(k);
+    });
+    return out;
+  }
+
+  function planTotal() { return pl.amt === 'all' ? Math.max(0, pl.bal) : pl.amt; }
+
+  function sheetPlan() {
+    var n = now(), bal = L.balance(state, n), cur = L.currentOpen(state, n);
+    var days = planCandidates(n);
+    if (!days.length) { toast('Nie ma wolnych dni roboczych do zaplanowania.'); return; }
+    var ex = L.plans(state, n);
+    var sel = ex.map(function (p) { return p.key; }).filter(function (k) { return days.indexOf(k) >= 0; });
+    if (cur && cur.use > 0 && sel.indexOf(cur.key) < 0) sel.unshift(cur.key);
+    if (!sel.length) sel = [days[0]];
+    var planned = ex.reduce(function (a, p) { return a + p.min; }, 0) + (cur ? cur.use : 0);
+    var o = L.startOptions(state, n);
+    pl = {
+      days: days, sel: sel, bal: bal, cur: cur, hadPlans: ex.length > 0, other: false,
+      amt: planned > 0 ? (planned === bal ? 'all' : planned) : (bal > 0 ? 'all' : 30),
+      start: cur ? L.hm(cur.start) : (o.primary ? o.primary.hm : (usualStart() || state.settings.shifts[0] || '07:00'))
+    };
+    var body = '<p class="hint">' + (bal >= 0 ? 'Masz <b>' + L.dur(bal) + '</b> nadgodzin.' : 'Masz <b>' + L.dur(-bal) + '</b> do odrobienia.') + '</p>' +
+      field('Zaczynasz o', '<input type="time" id="pl-start" value="' + pl.start + '">') +
+      (cur ? '<p class="meta">Dziś liczy się od prawdziwego startu: ' + L.hm(cur.start) + '.</p>' : '') +
+      '<p class="lbl gap">Ile odbierasz</p><div class="grid" id="pl-amt"></div><div id="pl-other"></div>' +
+      '<p class="lbl gap">Kiedy <span class="lblsub">(zaznacz kilka dni, żeby rozłożyć)</span></p><div class="chips tight" id="pl-days"></div>' +
+      '<div id="pl-out"></div><div id="pl-btns"></div>';
+    openSheet('Odbierz nadgodziny', body, null, function (panel) {
+      var si = panel.querySelector('#pl-start');
+      function upd() { if (/^\d\d:\d\d/.test(si.value)) { pl.start = si.value.slice(0, 5); planRender(true); } }
+      si.addEventListener('input', upd);
+      si.addEventListener('change', upd);
+      panel.addEventListener('change', function (e) {
+        if (e.target.id === 'pl-oh' || e.target.id === 'pl-om') { pl.amt = readHM('pl-o'); planRender(true); }
+      });
+      planRender();
+    });
+  }
+
+  function planRender(keepOther) {
+    var n = now(), total = planTotal();
+    var presets = [[30, '30 min'], [60, '1 h'], [90, '1,5 h'], [120, '2 h'], [180, '3 h'], [240, '4 h']];
+    var isPreset = pl.amt === 'all' || presets.some(function (p) { return p[0] === pl.amt; });
+    var amt = '<button class="tile' + (pl.amt === 'all' && !pl.other ? ' on' : '') + '" data-a="pAmt" data-v="all"' + (pl.bal > 0 ? '' : ' disabled') +
+      '>Wszystko' + (pl.bal > 0 ? '<small>' + L.dur(pl.bal) + '</small>' : '') + '</button>';
+    presets.forEach(function (p) {
+      amt += '<button class="tile' + (pl.amt === p[0] && !pl.other ? ' on' : '') + '" data-a="pAmt" data-v="' + p[0] + '">' + p[1] + '</button>';
+    });
+    amt += '<button class="tile' + (pl.other || !isPreset ? ' on' : '') + '" data-a="pAmt" data-v="other">' + (!isPreset ? L.dur(pl.amt) : 'Inne') + '</button>';
+    $('#pl-amt').innerHTML = amt;
+    if (!keepOther) $('#pl-other').innerHTML = pl.other ? field('Inna ilość', hmSelect('pl-o', typeof pl.amt === 'number' ? pl.amt : 0, 40, 5)) : '';
+    $('#pl-days').innerHTML = pl.days.map(function (k) {
+      return '<button class="chip' + (pl.sel.indexOf(k) >= 0 ? ' on' : '') + '" data-a="pDay" data-k="' + k + '">' + dayLabel(k, n) +
+        (k === n.key || k === L.addDays(n.key, 1) ? ' <small>' + fmtDayW(k) + '</small>' : '') + '</button>';
+    }).join('');
+
+    var keys = pl.sel.slice().sort(), out = '', btns = '';
+    if (!keys.length) {
+      out = '<p class="preview">Zaznacz co najmniej jeden dzień.</p>';
+    } else {
+      var rows = L.planPreview(state, keys, total, pl.start, n);
+      var used = rows.reduce(function (a, r) { return a + r.use; }, 0);
+      if (rows.length === 1) {
+        var r = rows[0];
+        out = '<section class="stencil mini"><p class="lbl">' + (r.full ? dayLabel(r.key, n) + ' masz' : 'Wychodzisz o') + '</p>' +
+          '<p class="exit">' + (r.full ? 'wolne' : L.hm(r.exit)) + '</p><p class="cnt">' + dayLabel(r.key, n) + ', odbierasz ' + L.dur(r.use) + '</p></section>';
+      } else {
+        out = '<div class="plist">' + rows.map(function (r) {
+          return '<div class="prow"><span>' + dayLabel(r.key, n) +
+            (r.key === n.key || r.key === L.addDays(n.key, 1) ? ' <small>' + fmtDayW(r.key) + '</small>' : '') + '</span><span>' + (r.use ? L.dur(r.use) : '—') + '</span><b>' + (r.full ? 'wolne' : L.hm(r.exit)) + '</b></div>';
+        }).join('') + '</div>';
+      }
+      var left = pl.bal - used;
+      out += '<p class="after' + (left < 0 ? ' neg' : '') + '">' + (left >= 0 ? 'Zostanie Ci ' + L.dur(left) + '.' : 'Zabraknie ' + L.dur(-left) + ', będzie do odrobienia.') + '</p>';
+      if (rows.some(function (r) { return r.capped; })) out += '<p class="after neg">Jednego dnia możesz odebrać najwyżej ' + L.dur(rows[0].norm) + '. Zaznacz więcej dni.</p>';
+      var today = state.days[n.key];
+      var canStart = rows.some(function (r) { return r.key === n.key && !r.open && !r.full; }) && !(today && today.start);
+      var tr = rows.filter(function (r) { return r.key === n.key; })[0];
+      if (canStart) btns += '<button class="mbtn go" data-a="pStart"><span>Start ' + pl.start + '</span><b class="sm">wyjście ' + L.hm(tr.exit) + '</b></button>';
+      var onlyToday = rows.length === 1 && rows[0].open;
+      btns += '<button class="sbtn ' + (canStart ? '' : 'main ') + 'wide" data-a="pSave">' + (onlyToday ? 'Zapisz' : canStart ? 'Tylko zapisz plan' : 'Zapisz plan') + '</button>';
+    }
+    if (pl.hadPlans) btns += '<button class="sbtn danger wide" data-a="pClear">Usuń plan</button>';
+    $('#pl-out').innerHTML = out;
+    $('#pl-btns').innerHTML = btns;
+  }
+
+  function planApply(startNow) {
+    var n = now(), keys = pl.sel.slice().sort();
+    if (!keys.length) return;
+    var rows = L.planPreview(state, keys, planTotal(), pl.start, n);
+    var cur = L.currentOpen(state, n), msg, startStr = pl.start;
+    commit(function () {
+      L.plans(state, n).forEach(function (p) { clearPlan(p.key); });
+      if (cur && keys.indexOf(cur.key) < 0 && state.days[cur.key]) state.days[cur.key].use = 0;
+      rows.forEach(function (r) {
+        var d = state.days[r.key], note = d && d.note ? d.note : '';
+        if (r.open) { d.use = r.use; return; }
+        if (startNow && r.key === n.key && !r.full) {
+          state.days[r.key] = { type: 'work', start: startStr, end: null, use: r.use, norm: r.norm, brk: state.settings.breakMin, note: note };
+          return;
+        }
+        if (r.full) state.days[r.key] = { type: 'otOff', norm: r.norm, note: note };
+        else if (r.use > 0) state.days[r.key] = { type: 'work', plan: r.use, note: note };
+      });
+      closeSheet();
+    }, (function () {
+      var t = rows.filter(function (r) { return r.key === n.key; })[0];
+      if (startNow && t) return 'Zapisano start ' + startStr + ', wyjście ' + L.hm(t.exit);
+      if (rows.length === 1 && rows[0].open) return 'Odbierasz dziś ' + L.dur(rows[0].use) + ', wyjście ' + L.hm(rows[0].exit);
+      if (rows.length === 1) return 'Zapisano plan: ' + dayLabel(rows[0].key, n).toLowerCase() + ' ' + L.dur(rows[0].use);
+      return 'Zapisano plan: ' + rows.length + ' dni, razem ' + L.dur(rows.reduce(function (a, r) { return a + r.use; }, 0));
+    })());
+    if (startNow) { fresh = true; buzz(); askNotif(); }
+  }
+
+  function sheetWidgetHelp() {
+    openSheet('Widżet na ekran główny', '<p class="hint">Telefon nie pozwolił dodać widżetu automatycznie. Zrób to ręcznie:</p>' +
+      '<ol class="steps"><li>Przytrzymaj palec na pustym miejscu ekranu głównego.</li><li>Wybierz <b>Widżety</b>.</li>' +
+      '<li>Znajdź <b>Czas pracy</b> i przeciągnij go na ekran.</li></ol>', null);
+  }
+
   function sheetWelcome() {
     var n = now(), y = +n.key.slice(0, 4), s = state.settings;
     openSheet('Na start', '<p class="hint">Uzupełnij, co już masz. Wszystko zmienisz później.</p>' +
@@ -924,13 +1145,13 @@
   }, { passive: true });
   document.addEventListener('touchend', function () { setTimeout(function () { touching = false; }, 400); }, { passive: true });
   document.addEventListener('touchcancel', function () { touching = false; }, { passive: true });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) render(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && $('#sheet').hidden) { reload(); render(); } });
 
   // co kilka sekund: nowa minuta = odśwież ekran Dziś
   setInterval(function () {
     if (touching || !$('#sheet').hidden) return;
     var n = now();
-    if (n.abs !== lastMin) { if (tab === 'today') render(); else { lastMin = n.abs; syncAlarm(n); } }
+    if (n.abs !== lastMin) { reload(); if (tab === 'today') render(); else { lastMin = n.abs; syncAlarm(n); } }
   }, 5000);
 
   // Android: przycisk Wstecz i powrót do aplikacji
@@ -939,7 +1160,7 @@
     if (tab !== 'today') { tab = 'today'; render(); return true; }
     return false;
   };
-  window.onAndroidResume = function () { if ($('#sheet').hidden) render(); };
+  window.onAndroidResume = function () { if ($('#sheet').hidden) { reload(); render(); } };
 
   /* ---------- start ---------- */
   state = load();

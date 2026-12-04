@@ -270,6 +270,67 @@
     return out;
   }
 
+  /* ---------- plan odbioru nadgodzin ---------- */
+  // dzień z samym planem: praca bez startu, z polem plan (minuty do odebrania)
+  function isPlan(d) { return !!d && (d.type || 'work') === 'work' && !d.start && d.plan > 0; }
+
+  // plany od dziś w przód (dzisiejszy tylko, jeśli dzień jeszcze się nie zaczął)
+  function plans(st, now) {
+    return Object.keys(st.days).sort().filter(function (k) { return k >= now.key && isPlan(st.days[k]); })
+      .map(function (k) { return { key: k, min: st.days[k].plan }; });
+  }
+
+  // usuwa plany z minionych dni (nikt ich nie wykonał); zwraca true, jeśli coś usunięto
+  function prunePlans(st, now) {
+    var changed = false;
+    for (var k in st.days) {
+      if (k < now.key && isPlan(st.days[k])) {
+        if (st.days[k].note) delete st.days[k].plan; else delete st.days[k];
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  // `count` kolejnych dni roboczych od `fromKey` (włącznie)
+  function nextWorkdays(st, fromKey, count) {
+    var out = [], k = fromKey, guard = 0;
+    while (out.length < count && guard++ < 90) {
+      if (isWorkday(k, st)) out.push(k);
+      k = addDays(k, 1);
+    }
+    return out;
+  }
+
+  // rozkłada `total` minut na `n` dni: po równo, w kawałkach po 5 min, nadwyżka na pierwsze dni
+  function spread(total, n) {
+    total = Math.max(0, Math.round(total) || 0);
+    n = Math.max(1, n);
+    var base = Math.floor(total / n / 5) * 5, out = [], rest = total - base * n, i;
+    for (i = 0; i < n; i++) out.push(base);
+    for (i = 0; rest >= 5; i = (i + 1) % n) { out[i] += 5; rest -= 5; }
+    out[0] += rest;
+    return out;
+  }
+
+  // podgląd: ile odbierasz którego dnia i o której wychodzisz
+  function planPreview(st, keys, total, startHM, now) {
+    var parts = spread(total, keys.length);
+    return keys.map(function (k, i) {
+      var d = st.days[k];
+      var c = d && d.start && !d.end ? calc(k, d, st, now) : null;
+      var open = !!c && c.state === 'open';
+      var s = open ? c.start : toMin(startHM);
+      var norm = open ? c.norm : defaultNorm(k, st);
+      var brk = open ? c.brk : st.settings.breakMin;
+      var use = Math.min(parts[i], norm);
+      return {
+        key: k, want: parts[i], use: use, norm: norm, start: s, open: open,
+        exit: s + norm + brk - use, full: norm > 0 && use >= norm, capped: parts[i] > norm
+      };
+    });
+  }
+
   /* ---------- podsumowanie miesiąca ---------- */
   function monthStats(st, y, m, now) {
     var prefix = y + '-' + pad(m) + '-';
@@ -307,7 +368,8 @@
     roundDev: roundDev, easter: easter, holidays: holidays, holidayName: holidayName, isWorkday: isWorkday,
     defaultNorm: defaultNorm, calc: calc, balance: balance, currentOpen: currentOpen, lastClosed: lastClosed,
     startOptions: startOptions, vacYear: vacYear, workdaysBetween: workdaysBetween, monthStats: monthStats,
-    parseTimes: parseTimes
+    parseTimes: parseTimes, isPlan: isPlan, plans: plans, prunePlans: prunePlans, nextWorkdays: nextWorkdays,
+    spread: spread, planPreview: planPreview
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CP = api;
