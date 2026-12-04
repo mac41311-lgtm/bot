@@ -85,6 +85,7 @@ if [ "$WUI" = "0" ]; then
 fi
 adb shell am start -W -n $PKG/.MainActivity > /dev/null 2>&1
 sleep 5
+tap "Dziś" ui_20a
 shot 13_aplikacja_po_widzecie
 dumpui ui_20
 
@@ -105,7 +106,7 @@ grep -q "Dziś przepracowane" "$OUT/ui_07.xml" || { echo "BŁĄD: dane nie przet
 if [ "$WUI" = "1" ]; then
   grep -q 'text="KONIEC"' "$OUT/ui_17.xml" || { echo "BŁĄD: widżet nie pokazał KONIEC po starcie"; FAIL=1; }
   grep -qE 'Wychodzisz o|Możesz wychodzić|Dzień wolny' "$OUT/ui_17.xml" || { echo "BŁĄD: widżet bez godziny wyjścia"; FAIL=1; }
-  grep -q 'Dziś przepracowane' "$OUT/ui_19.xml" || { echo "BŁĄD: widżet nie zamknął dnia"; FAIL=1; }
+  grep -q 'Przepracowane' "$OUT/ui_19.xml" || { echo "BŁĄD: widżet nie zamknął dnia"; FAIL=1; }
 fi
 grep -q "Dziś przepracowane" "$OUT/ui_20.xml" || { echo "BŁĄD: aplikacja nie widzi dnia zapisanego widżetem"; FAIL=1; }
 echo "FAIL=$FAIL" | tee "$OUT/result.txt"

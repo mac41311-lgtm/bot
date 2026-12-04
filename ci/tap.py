@@ -33,11 +33,13 @@ for attempt in range(6):
         print('dump failed:', e)
         time.sleep(2)
         continue
-    found, bar_top = [], None
+    found, bar_top, offscreen = [], None, False
     for n in root.iter('node'):
         label = ((n.get('text') or '') + ' ' + (n.get('content-desc') or '')).strip()
         b = bounds(n)
         if not b or b[2] <= b[0] or b[3] <= b[1]:
+            if label and (label.lower().startswith(want.lower()) if ci else label.startswith(want)):
+                offscreen = True
             continue
         if label in TABS and n.get('clickable') == 'true':
             bar_top = b[1] if bar_top is None else min(bar_top, b[1])
@@ -57,6 +59,11 @@ for attempt in range(6):
         print('tap "%s" at %d,%d' % (label, x, y))
         subprocess.run(['adb', 'shell', 'input', 'tap', str(x), str(y)], timeout=30)
         sys.exit(0)
+    if offscreen and attempt < 5:
+        print('"%s" poza ekranem – przewijam' % want)
+        subprocess.run(['adb', 'shell', 'input', 'swipe', '160', '450', '160', '120', '400'], timeout=30)
+        time.sleep(1.5)
+        continue
     time.sleep(2)
 
 print('NOT FOUND: ' + want)

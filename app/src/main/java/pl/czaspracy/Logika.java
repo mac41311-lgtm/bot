@@ -527,7 +527,7 @@ final class Logika {
             w.button = BTN_OPEN;
             w.bottom = balanceText(bal);
             if ("closed".equals(c.state) || "auto".equals(c.state)) {
-                w.label = "Dziś przepracowane";
+                w.label = "Przepracowane";
                 w.big = dur(c.worked, false);
                 w.bigColor = WHITE;
                 w.small = hm(c.start) + "–" + hm(c.end) + ", " + (c.diff > 0 ? "nadgodziny +" + dur(c.diff, false)
