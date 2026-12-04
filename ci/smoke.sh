@@ -47,7 +47,7 @@ dumpui ui_07
 
 # powiadomienie: wywołaj odbiornik tak, jak zrobi to budzik o godzinie wyjścia
 adb root > /dev/null 2>&1; sleep 4; adb wait-for-device
-adb shell am broadcast -n $PKG/.ExitReceiver --es title "Mozesz wychodzic" --es text "Koniec pracy o 14:00 (test)" > "$OUT/broadcast.txt" 2>&1
+adb shell "am broadcast -n $PKG/.ExitReceiver --es title 'Mozesz wychodzic' --es text 'Koniec pracy o 14:00, test'" > "$OUT/broadcast.txt" 2>&1
 sleep 3
 adb shell dumpsys notification --noredact > "$OUT/notif_full.txt" 2>&1
 grep -c "pkg=$PKG" "$OUT/notif_full.txt" > "$OUT/notif_count.txt" || true

@@ -872,8 +872,6 @@
 
   function sheetWelcome() {
     var n = now(), y = +n.key.slice(0, 4), s = state.settings;
-    state.meta.welcomed = true;
-    save();
     openSheet('Na start', '<p class="hint">Uzupełnij, co już masz. Wszystko zmienisz później.</p>' +
       field('Nadgodziny do odbioru, które już masz', hmSelect('w-bal', 0, 80, 5)) +
       '<div class="two">' + field('Urlop na ' + y + ' (dni)', '<input type="number" inputmode="numeric" id="w-vac" value="' + s.vacDefault + '" min="0" max="60">') +
@@ -890,8 +888,12 @@
           state.vacYears[y] = Object.assign({}, state.vacYears[y], { days: vac, before: used });
           if (sh.length) state.settings.shifts = sh;
           if (bal) state.adj.push({ id: Date.now(), date: n.key, min: bal, note: 'Saldo na start' });
+          state.meta.welcomed = true;
         });
-      }, null, 'Gotowe');
+      }, null, 'Gotowe', function () {
+        // zamknięte bez „Gotowe” też liczy się jako obejrzane
+        if (!state.meta.welcomed) { state.meta.welcomed = true; save(); }
+      });
   }
 
   /* ---------- komunikat z „Cofnij” ---------- */
