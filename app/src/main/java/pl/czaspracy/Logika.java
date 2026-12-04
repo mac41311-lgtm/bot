@@ -540,7 +540,7 @@ final class Logika {
         }
         // jeszcze nie zaczęte
         w.button = BTN_START;
-        w.label = bal < 0 ? "Do odrobienia" : "Nadgodziny do wykorzystania";
+        w.label = bal < 0 ? "Do odrobienia" : "Nadgodziny";
         w.big = dur(Math.abs(bal), false);
         w.bigColor = bal < 0 ? PINK : YELLOW;
         int plan = isPlan(day) ? num(day, "plan", 0) : 0;
@@ -548,7 +548,7 @@ final class Logika {
         if (plan > 0) w.small = "Plan na dziś: odbierasz " + dur(plan, false);
         else if (lc != null && !lc.key.equals(n.key)) w.small = "Ostatnia zmiana " + hm(lc.start) + "–" + hm(lc.end);
         else if (!isWorkday(n.key, st)) w.small = "Dziś dzień wolny";
-        else w.small = "Naciśnij START, gdy zaczynasz";
+        else w.small = "Dotknij START";
         return w;
     }
 }
