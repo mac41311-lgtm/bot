@@ -200,4 +200,23 @@ t('plany: lista i sprzątanie starych', () => {
   assert.ok(!s.days['2026-12-03']);
 });
 
+t('L4 od–do liczy dni kalendarzowe, urlop tylko robocze', () => {
+  const s = st();
+  assert.equal(L.absenceDays(s, 'sick', '2026-12-10', '2026-12-16').length, 7);
+  assert.equal(L.absenceDays(s, 'vac', '2026-12-10', '2026-12-16').length, 5);
+  assert.equal(L.absenceDays(s, 'other', '2026-12-16', '2026-12-10').length, 5);   // odwrócone daty
+  assert.deepEqual(L.daysBetween('2026-12-31', '2027-01-02'), ['2026-12-31', '2027-01-01', '2027-01-02']);
+});
+t('okresy nieobecności', () => {
+  const s = st();
+  L.absenceDays(s, 'vac', '2026-12-21', '2026-12-31').forEach(k => s.days[k] = { type: 'vac' });   // przez święta
+  L.absenceDays(s, 'sick', '2026-12-03', '2026-12-09').forEach(k => s.days[k] = { type: 'sick' });
+  s.days['2026-12-15'] = { type: 'vac' };
+  s.days['2026-12-16'] = { type: 'other' };
+  const g = L.absenceGroups(s, 2026);
+  assert.deepEqual(g.map(x => x.type + ' ' + x.from + '..' + x.to + ' ' + x.keys.length),
+    ['sick 2026-12-03..2026-12-09 7', 'vac 2026-12-15..2026-12-15 1', 'other 2026-12-16..2026-12-16 1',
+      'vac 2026-12-21..2026-12-31 7']);
+});
+
 console.log(passed + ' testów OK' + (process.exitCode ? ' (są błędy)' : ''));

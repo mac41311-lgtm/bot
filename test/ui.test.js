@@ -83,14 +83,14 @@ const URL = 'file://' + path.resolve(__dirname, '../app/src/main/assets/index.ht
   await p.click('#tabs [data-v="vac"]');
   await p.waitForTimeout(150);
   await shot(p, '08_urlopy');
-  await p.click('[data-a="vacAdd"]');
-  await p.fill('#v-from', '2026-12-21');
-  await p.dispatchEvent('#v-from', 'change');
-  await p.fill('#v-to', '2026-12-31');
-  await p.dispatchEvent('#v-to', 'change');
+  await p.click('.mbtn.sun[data-a="absAdd"]');
+  await p.fill('#a-from', '2026-12-21');
+  await p.dispatchEvent('#a-from', 'change');
+  await p.fill('#a-to', '2026-12-31');
+  await p.dispatchEvent('#a-to', 'change');
   await p.waitForTimeout(100);
   await shot(p, '09_dodaj_urlop');
-  assert.ok((await p.locator('#v-prev').innerText()).startsWith('7 dni roboczych'), await p.locator('#v-prev').innerText());
+  assert.ok((await p.locator('#a-prev').innerText()).startsWith('7 dni roboczych'), await p.locator('#a-prev').innerText());
   await p.click('[data-a="sheetOk"]');
   await p.waitForTimeout(250);
   await shot(p, '10_urlopy_po');
@@ -138,6 +138,77 @@ const URL = 'file://' + path.resolve(__dirname, '../app/src/main/assets/index.ht
   await setTime(p, '2026-12-05T10:15:00+01:00');
   await shot(p, '16_sobota_trwa');
   assert.equal(await p.locator('.stencil .exit').innerText(), '2:15');
+  await p.context().close();
+
+  // --- pomyłki, L4 od–do, kalendarz, instrukcja ---
+  p = await phone('2026-12-04T06:00:00+01:00');
+  await p.click('.sbtn[data-a="sheetClose"]');
+  await p.click('.mbtn.go');
+  await setTime(p, '2026-12-04T14:02:00+01:00');
+  await p.click('.mbtn.stop');
+  await p.waitForTimeout(150);
+  await shot(p, '30_pomylka_po_koncu');
+  await p.click('[data-a="reopen"]');                                // przypadkowy KONIEC – cofnij
+  await p.waitForTimeout(150);
+  assert.ok(await p.locator('.mbtn.stop').isVisible(), 'Cofnij koniec przywraca trwający dzień');
+  await p.click('.mbtn.stop');
+  await p.click('[data-a="delDay"]');                                // a teraz usuń cały dzień
+  await p.waitForTimeout(150);
+  assert.ok(await p.locator('.mbtn.go').isVisible(), 'po usunięciu dnia znów jest START');
+  await p.click('#toast [data-a="undo"]');                           // i cofnij usunięcie
+  await p.waitForTimeout(150);
+  assert.ok((await text(p)).includes('Dziś przepracowane'));
+
+  await p.click('#tabs [data-v="vac"]');
+  await p.click('.mbtn.sun[data-a="absAdd"]');
+  await p.click('#a-type [data-v="sick"]');
+  await p.fill('#a-from', '2026-12-10');
+  await p.dispatchEvent('#a-from', 'change');
+  await p.fill('#a-to', '2026-12-16');
+  await p.dispatchEvent('#a-to', 'change');
+  await p.waitForTimeout(100);
+  await shot(p, '31_L4_od_do');
+  assert.ok((await p.locator('#a-prev').innerText()).startsWith('7 dni L4'), await p.locator('#a-prev').innerText());
+  await p.click('[data-a="sheetOk"]');
+  await p.waitForTimeout(200);
+  await shot(p, '32_urlop_i_L4');
+  assert.ok((await text(p)).includes('10–16 grudnia'), await text(p));
+  await p.click('#tabs [data-v="hist"]');
+  await p.waitForTimeout(150);
+  await shot(p, '33_kalendarz', true);
+  assert.equal(await p.locator('.cd.c-sick').count(), 7);
+  // zmiana okresu: L4 skrócone do 10–11 grudnia
+  await p.click('#tabs [data-v="vac"]');
+  await p.click('.hrow.vg[data-t="sick"]');
+  await p.click('[data-a="absEdit"]');
+  await p.fill('#a-to', '2026-12-11');
+  await p.dispatchEvent('#a-to', 'change');
+  await p.click('[data-a="sheetOk"]');
+  await p.waitForTimeout(150);
+  assert.ok((await text(p)).includes('10–11 grudnia'));
+  await p.click('#tabs [data-v="hist"]');
+  assert.equal(await p.locator('.cd.c-sick').count(), 2);
+  // dzień z kalendarza: dotknięcie otwiera edycję
+  await p.click('.cd[data-k="2026-12-04"]');
+  await p.waitForTimeout(200);
+  assert.equal(await p.locator('#e-date').inputValue(), '2026-12-04');
+  await shot(p, '34_edycja_z_kalendarza');
+  await p.click('.sbtn[data-a="delDay"]');
+  await p.waitForTimeout(150);
+  assert.ok(!(await p.locator('.cd[data-k="2026-12-04"]').getAttribute('class')).includes('c-work'));
+  // usunięcie całego okresu
+  await p.click('#tabs [data-v="vac"]');
+  await p.click('.hrow.vg[data-t="sick"]');
+  await p.click('[data-a="absDel"]');
+  await p.waitForTimeout(150);
+  await p.click('#tabs [data-v="hist"]');
+  assert.equal(await p.locator('.cd.c-sick').count(), 0);
+  // instrukcja
+  await p.click('#tabs [data-v="set"]');
+  await p.click('[data-a="help"]');
+  await p.waitForTimeout(200);
+  await shot(p, '35_jak_to_dziala');
+  assert.ok((await p.locator('#sheet').innerText()).includes('Aplikacja nie musi być włączona'));
   await p.context().close();
 
   // --- odbiór nadgodzin: zaczynam o 7:00, odbieram wszystko dziś ---

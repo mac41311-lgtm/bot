@@ -177,6 +177,7 @@
     ['vac', 'vacOD', 'sick', 'otOff', 'other'].forEach(function (t) {
       out += '<button class="chip" data-a="absent" data-v="' + t + '">' + L.TYPES[t] + '</button>';
     });
+    out += '<button class="chip ghost" data-a="absAdd">Kilka dni (od–do)</button>';
     return out + '</div></section>';
   }
 
@@ -228,8 +229,10 @@
         (toStart > 0 ? 'Start za ' + L.dur(toStart) : 'Przepracowane do teraz') + '</p></section>';
       out += '<p class="meta">' + startTxt + '</p><section class="end">' + (toStart > 0 ? '' : mbtn('stop', 'end', 'Koniec', nowHM, 'data-t="now"'));
     }
-    out += '<div class="links"><button data-a="endOther">Inna godzina końca</button><button data-a="editStart">Zmień start</button>' +
-      '<button data-a="cancelDay">Anuluj start</button></div></section>';
+    out += '<div class="fix"><p class="lbl">Pomyłka?</p><div class="chips">' +
+      '<button class="chip" data-a="editStart">Zmień start</button>' +
+      '<button class="chip" data-a="endOther">Koniec o innej godzinie</button>' +
+      '<button class="chip" data-a="cancelDay">Anuluj start</button></div></div></section>';
     return out;
   }
 
@@ -245,7 +248,13 @@
         '<p class="diff ' + cls(c.diff) + '">' + (c.diff > 0 ? 'Nadgodziny: +' + L.dur(c.diff) :
           c.diff < 0 ? 'Odebrane z nadgodzin: ' + L.dur(-c.diff) : 'Równo z normą') + '</p>';
     }
-    out += '<div class="chips"><button class="chip" data-a="edit" data-k="' + c.key + '">Zmień godziny</button></div></section>';
+    // „Cofnij koniec” tylko, gdy dzień może jeszcze trwać (inaczej zamknąłby się sam z planu)
+    var span = (c.norm > 0 ? Math.max(c.norm + c.brk - c.use, 0) : 600) + 360;
+    var canReopen = c.state === 'closed' && n.abs - L.absOf(c.key, c.start) <= span;
+    out += '<div class="fix"><p class="lbl">Pomyłka?</p><div class="chips">' +
+      (canReopen ? '<button class="chip" data-a="reopen" data-k="' + c.key + '">Cofnij koniec</button>' : '') +
+      '<button class="chip" data-a="edit" data-k="' + c.key + '">Zmień godziny</button>' +
+      '<button class="chip" data-a="delDay" data-k="' + c.key + '">Usuń dzień</button></div></div></section>';
     return out + balBlock(bal);
   }
 
@@ -256,8 +265,12 @@
       out += '<p class="meta">Zostało ' + v.left + ' ' + dni(v.left) + ' urlopu.</p>';
     }
     if (d.type === 'otOff') out += '<p class="meta">Odebrane z nadgodzin: ' + L.dur(d.norm != null ? d.norm : state.settings.normMin) + '.</p>';
-    out += '<div class="chips"><button class="chip" data-a="edit" data-k="' + k + '">Zmień</button>' +
-      '<button class="chip" data-a="delDay" data-k="' + k + '">Usuń wpis</button></div></section>';
+    var g = L.absenceGroups(state, +k.slice(0, 4)).filter(function (x) { return x.keys.indexOf(k) >= 0; })[0];
+    if (g && g.keys.length > 1) out += '<p class="meta">Cały okres: ' + rangeTxt(g.from, g.to) + ' (' + g.keys.length + ' ' + dni(g.keys.length) + ').</p>';
+    out += '<div class="fix"><p class="lbl">Pomyłka?</p><div class="chips">' +
+      (g && g.keys.length > 1 ? '<button class="chip" data-a="absGroup" data-v="' + g.from + '" data-t="' + g.type + '">Zmień okres</button>' : '') +
+      '<button class="chip" data-a="edit" data-k="' + k + '">Zmień dzień</button>' +
+      '<button class="chip" data-a="delDay" data-k="' + k + '">Usuń wpis</button></div></div></section>';
     return out + balBlock(bal);
   }
 
@@ -268,11 +281,45 @@
   }
 
   /* ---------- historia ---------- */
+  function shortDiff(x) {
+    var a = Math.abs(x), h = Math.floor(a / 60), m = a % 60;
+    return (x < 0 ? '−' : '+') + (h ? h + 'h' : '') + (m ? m : '');
+  }
+  var CAL_SUB = { vac: 'urlop', vacOD: 'żąd.', sick: 'L4', otOff: 'wolne', other: 'inne' };
+
+  function calendar(y, m, n) {
+    var days = new Date(y, m, 0).getDate(), off = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+    var out = '<section class="cal" aria-label="Kalendarz"><div class="calhead">' +
+      ['pn', 'wt', 'śr', 'cz', 'pt', 'sb', 'nd'].map(function (d) { return '<span>' + d + '</span>'; }).join('') + '</div><div class="calgrid">';
+    for (var i = 0; i < off; i++) out += '<span class="cd blank"></span>';
+    for (var d = 1; d <= days; d++) {
+      var k = y + '-' + L.pad(m) + '-' + L.pad(d), e = state.days[k], cl = 'cd', sub = '', act = 'edit';
+      if (e && L.isPlan(e)) { cl += ' c-plan'; sub = 'plan'; act = 'plan'; }
+      else if (e) {
+        var c = L.calc(k, e, state, n);
+        cl += ' c-' + c.type;
+        if (c.type !== 'work') sub = CAL_SUB[c.type] || '';
+        else if (c.state === 'open') sub = '…';
+        else if (c.state === 'missing') { sub = '!'; cl += ' c-warn'; }
+        else if (c.state === 'closed' || c.state === 'auto') { sub = c.diff ? shortDiff(c.diff) : '•'; cl += ' ' + cls(c.diff); }
+      } else {
+        if (!L.isWorkday(k, state)) cl += ' off';
+        if (L.holidayName(k)) cl += ' hol';
+      }
+      if (k === n.key) cl += ' today';
+      out += '<button class="' + cl + '" data-a="' + act + '" data-k="' + k + '"><b>' + d + '</b>' + (sub ? '<i>' + sub + '</i>' : '') + '</button>';
+    }
+    out += '</div><div class="legend"><span><i class="lg c-work"></i>praca</span><span><i class="lg c-vac"></i>urlop</span>' +
+      '<span><i class="lg c-sick"></i>L4</span><span><i class="lg c-otOff"></i>wolne za nadgodziny</span><span><i class="lg c-other"></i>inne</span></div></section>';
+    return out;
+  }
+
   function viewHist(n) {
     if (!histYM) { var d0 = L.dateOf(n.key); histYM = { y: d0.getFullYear(), m: d0.getMonth() + 1 }; }
     var y = histYM.y, m = histYM.m, ms = L.monthStats(state, y, m, n);
     var out = '<header class="phead"><button class="nav" data-a="histMove" data-v="-1" aria-label="Poprzedni miesiąc">‹</button><h1>' +
       cap(L.MONTH[m - 1]) + ' ' + y + '</h1><button class="nav" data-a="histMove" data-v="1" aria-label="Następny miesiąc">›</button></header>';
+    out += calendar(y, m, n) + '<p class="hint">Dotknij dzień, żeby poprawić godziny albo usunąć wpis.</p>';
     out += '<section class="stats"><div><p class="lbl">Przepracowane</p><p class="v">' + durH(ms.worked) + '</p></div>' +
       '<div><p class="lbl">Nadgodziny</p><p class="v pos">' + durH(ms.plus, true) + '</p></div>' +
       '<div><p class="lbl">Odebrane</p><p class="v neg">' + durH(-ms.minus) + '</p></div></section>';
@@ -284,7 +331,8 @@
     if (ms.other) counts.push('inne wolne: ' + ms.other);
     if (ms.adj) counts.push('korekty salda: ' + L.dur(ms.adj, { plus: true }));
     if (counts.length) out += '<p class="counts">' + cap(counts.join(', ')) + '.</p>';
-    out += '<button class="addrow" data-a="dayAdd">Dodaj albo popraw dzień</button>';
+    out += '<div class="btnrow"><button class="addrow" data-a="dayAdd">Dodaj dzień pracy</button>' +
+      '<button class="addrow" data-a="absAdd">Urlop, L4 od–do</button></div>';
 
     // wiersze: wpisy + puste dni robocze (od pierwszego wpisu do dziś) + korekty
     var prefix = y + '-' + L.pad(m) + '-', rows = [];
@@ -337,25 +385,7 @@
       '<small>zmiana salda nadgodzin</small></span><span class="hv ' + cls(a.min) + '">' + L.dur(a.min, { plus: true }) + '</span></button>';
   }
 
-  /* ---------- urlopy ---------- */
-  function vacGroups(y) {
-    var ks = Object.keys(state.days).filter(function (k) {
-      var t = state.days[k].type;
-      return k.slice(0, 4) === String(y) && (t === 'vac' || t === 'vacOD');
-    }).sort();
-    var groups = [], g = null;
-    ks.forEach(function (k) {
-      var t = state.days[k].type;
-      if (g && g.type === t && nextWorkday(g.to) === k) { g.to = k; g.keys.push(k); }
-      else { g = { from: k, to: k, type: t, keys: [k] }; groups.push(g); }
-    });
-    return groups;
-  }
-  function nextWorkday(k) {
-    var x = L.addDays(k, 1), i = 0;
-    while (!L.isWorkday(x, state) && i++ < 14) x = L.addDays(x, 1);
-    return x;
-  }
+  /* ---------- urlop i L4 ---------- */
   function rangeTxt(a, b) {
     var da = L.dateOf(a), db = L.dateOf(b);
     if (a === b) return fmtDay(a);
@@ -365,37 +395,36 @@
 
   function viewVac(n) {
     if (!vacY) vacY = +n.key.slice(0, 4);
-    var y = vacY, v = L.vacYear(state, y, n);
-    var out = '<header class="phead"><button class="nav" data-a="vacMove" data-v="-1" aria-label="Poprzedni rok">‹</button><h1>Urlop ' + y +
+    var y = vacY, v = L.vacYear(state, y, n), c = v.counts;
+    var out = '<header class="phead"><button class="nav" data-a="vacMove" data-v="-1" aria-label="Poprzedni rok">‹</button><h1>Urlop i L4 ' + y +
       '</h1><button class="nav" data-a="vacMove" data-v="1" aria-label="Następny rok">›</button></header>';
-    out += '<section class="vacbig"><p class="lbl">Zostało</p><p class="num">' + v.left + '<small>' + dni(v.left) + '</small></p>' +
-      '<p class="meta">z ' + v.total + ' ' + dni(v.total) + (v.carry ? ' (' + v.days + ' + ' + v.carry + ' zaległego)' : '') + '</p></section>';
-    out += '<section class="stats"><div><p class="lbl">Wykorzystane</p><p class="v">' + v.used + '</p></div>' +
+    out += '<section class="vacbig"><p class="lbl">Zostało urlopu</p><p class="num">' + v.left + '<small>' + dni(v.left) + '</small></p>' +
+      '<p class="meta">z ' + v.total + ' ' + dni(v.total) + (v.carry ? ' (' + v.days + ' + ' + v.carry + ' zaległego)' : '') +
+      (v.planned ? ', w tym zaplanowane: ' + v.planned : '') + '</p></section>';
+    out += '<section class="stats"><div><p class="lbl">Wzięty urlop</p><p class="v">' + v.used + '</p></div>' +
       '<div><p class="lbl">Na żądanie</p><p class="v' + (v.od > 4 ? ' neg' : '') + '">' + v.od + '<small>z 4</small></p></div>' +
-      '<div><p class="lbl">Zaplanowane</p><p class="v">' + v.planned + '</p></div></section>';
-    out += '<button class="mbtn sun" data-a="vacAdd"><span>Dodaj urlop</span><b>+</b></button>';
-    var gs = vacGroups(y);
+      '<div><p class="lbl">L4</p><p class="v">' + c.sick + '<small>' + dni(c.sick) + '</small></p></div></section>';
+    out += '<button class="mbtn sun" data-a="absAdd"><span>Dodaj urlop, L4 albo wolne</span><b>+</b></button>';
+    var gs = L.absenceGroups(state, y);
     if (gs.length) {
-      out += '<section class="list">';
+      out += '<p class="hint">Dotknij okres, żeby zmienić daty albo go usunąć.</p><section class="list">';
       gs.slice().reverse().forEach(function (g) {
-        var future = g.from > n.key;
-        out += '<button class="hrow vg" data-a="vacGroup" data-v="' + g.from + '"><span class="hd"><b>' + g.keys.length + '</b><i>' +
-          dni(g.keys.length) + '</i></span><span class="hm">' + rangeTxt(g.from, g.to) + '<small>' + L.TYPES[g.type] +
-          (future ? ', zaplanowany' : '') + '</small></span><span class="hv tag-' + g.type + '"></span></button>';
+        out += '<button class="hrow vg" data-a="absGroup" data-v="' + g.from + '" data-t="' + g.type + '"><span class="hd"><b>' + g.keys.length +
+          '</b><i>' + dni(g.keys.length) + '</i></span><span class="hm">' + rangeTxt(g.from, g.to) + '<small>' + L.TYPES[g.type] +
+          (g.from > n.key ? ', zaplanowane' : '') + '</small></span><span class="hv tag-' + g.type + '"></span></button>';
       });
       out += '</section>';
     } else {
-      out += '<p class="empty">W ' + y + ' nie ma jeszcze urlopu w aplikacji.' + (v.before ? '' : ' Jeśli brałeś go wcześniej, wpisz liczbę dni niżej.') + '</p>';
+      out += '<p class="empty">W ' + y + ' nie ma jeszcze urlopu ani L4 w aplikacji.' + (v.before ? '' : ' Urlop wzięty wcześniej wpisz niżej jako liczbę dni.') + '</p>';
     }
     out += '<section class="settings">' +
       srow('vacDays', 'Wymiar urlopu', v.days + ' ' + dni(v.days)) +
       srow('vacCarry', 'Zaległy z ' + (y - 1), v.carry + ' ' + dni(v.carry), v.carryAuto ? 'liczony sam z poprzedniego roku' : '') +
       srow('vacBefore', 'Wykorzystane przed aplikacją', v.before + ' ' + dni(v.before)) + '</section>';
-    var c = v.counts, other = [];
-    if (c.sick) other.push('L4: ' + c.sick + ' ' + dni(c.sick));
+    var other = [];
     if (c.otOff) other.push('wolne za nadgodziny: ' + c.otOff + ' ' + dni(c.otOff));
     if (c.other) other.push('inne wolne: ' + c.other + ' ' + dni(c.other));
-    if (other.length) out += '<p class="counts">Poza urlopem w ' + y + ': ' + other.join(', ') + '.</p>';
+    if (other.length) out += '<p class="counts">Poza tym w ' + y + ': ' + other.join(', ') + '.</p>';
     return out;
   }
 
@@ -412,6 +441,7 @@
     var wd = [1, 2, 3, 4, 5, 6, 0].filter(function (i) { return s.workDays.indexOf(i) >= 0; })
       .map(function (i) { return L.WD_SHORT[i]; }).join(', ');
     var out = '<header class="phead"><h1>Ustawienia</h1></header><section class="settings">' +
+      srow('help', 'Jak to działa', '›', 'krótka instrukcja') +
       srow('setNorm', 'Norma dnia', L.dur(s.normMin), s.breakMin ? 'plus przerwa ' + L.dur(s.breakMin) : '') +
       srow('setShifts', 'Godziny zmian', s.shifts.length ? s.shifts.join(', ') : 'brak') +
       srow('setDays', 'Dni pracujące', wd || 'brak') +
@@ -543,8 +573,17 @@
       render();
     },
     vacMove: function (b) { vacY += +b.getAttribute('data-v'); render(); },
-    vacAdd: function () { sheetVacAdd(); },
-    vacGroup: function (b) { sheetVacGroup(b.getAttribute('data-v')); },
+    absAdd: function () { sheetAbs({ from: now().key }); },
+    absGroup: function (b) { sheetAbsGroup(b.getAttribute('data-v'), b.getAttribute('data-t')); },
+    absEdit: function (b) {
+      var g = findGroup(b.getAttribute('data-v'), b.getAttribute('data-t'));
+      if (g) sheetAbs({ type: g.type, from: g.from, to: g.to, replace: g.keys, note: (state.days[g.from] || {}).note || '' });
+    },
+    reopen: function (b) {
+      var k = b.getAttribute('data-k');
+      commit(function () { if (state.days[k]) state.days[k].end = null; }, 'Cofnięto koniec, praca trwa');
+    },
+    help: function () { sheetHelp(); },
     vacDays: function () {
       var y = vacY, v = L.vacYear(state, y, now());
       sheetNum('Wymiar urlopu w ' + y, v.days, 0, 60,
@@ -578,10 +617,11 @@
           commit(function () { state.vacYears[y] = Object.assign({}, state.vacYears[y], { before: x }); }, 'Zapisano');
         });
     },
-    vacDel: function (b) {
-      var keys = b.getAttribute('data-v').split(',');
+    absDel: function (b) {
+      var keys = b.getAttribute('data-v').split(','), t = (state.days[keys[0]] || {}).type;
       closeSheet();
-      commit(function () { keys.forEach(function (k) { delete state.days[k]; }); }, 'Usunięto urlop (' + keys.length + ' ' + dni(keys.length) + ')');
+      commit(function () { keys.forEach(function (k) { delete state.days[k]; }); },
+        'Usunięto: ' + (L.TYPES[t] || 'wpisy') + ', ' + keys.length + ' ' + dni(keys.length));
     },
     setNorm: function () { sheetNorm(); },
     setShifts: function () { sheetShifts(); },
@@ -823,46 +863,90 @@
     });
   }
 
-  function sheetVacAdd() {
-    var n = now();
-    var body = '<div class="two">' + field('Od', '<input type="date" id="v-from" value="' + n.key + '">') +
-      field('Do', '<input type="date" id="v-to" value="' + n.key + '">') + '</div>' +
-      '<div class="seg two" id="v-type"><button type="button" class="on" data-a="segPick" data-v="vac">Urlop</button>' +
-      '<button type="button" data-a="segPick" data-v="vacOD">Na żądanie</button></div><p class="preview" id="v-prev"></p>';
-    function days() {
-      var a = $('#v-from').value, b = $('#v-to').value;
-      if (!/^\d{4}-\d\d-\d\d$/.test(a) || !/^\d{4}-\d\d-\d\d$/.test(b)) return [];
-      return L.workdaysBetween(state, a, b);
-    }
-    function update() {
-      var ks = days(), p = $('#v-prev');
-      if (!ks.length) { p.textContent = 'W tym okresie nie ma dni roboczych.'; return; }
-      var y = +ks[0].slice(0, 4), v = L.vacYear(state, y, now());
-      var already = ks.filter(function (k) { var t = state.days[k] && state.days[k].type; return t === 'vac' || t === 'vacOD'; }).length;
-      var taken = ks.filter(function (k) { return state.days[k] && !(state.days[k].type === 'vac' || state.days[k].type === 'vacOD'); }).length;
-      p.textContent = ks.length + ' ' + dni(ks.length) + ' roboczych (bez weekendów i świąt). Zostanie ' + (v.left - ks.length + already) + ' ' +
-        dni(v.left - ks.length + already) + ' urlopu.' + (taken ? ' ' + taken + ' ' + dni(taken) + ' ma już inny wpis i zostanie zastąpione.' : '');
-    }
-    openSheet('Dodaj urlop', body, function () {
-      var ks = days();
-      if (!ks.length) { fieldError('#v-to', 'Wybierz dni robocze.'); return false; }
-      var t = segVal('v-type') || 'vac';
-      commit(function () { ks.forEach(function (k) { state.days[k] = { type: t, norm: state.settings.normMin }; }); },
-        'Zapisano urlop: ' + ks.length + ' ' + dni(ks.length));
-    }, function (sh) {
-      sh.addEventListener('input', update);
-      sh.addEventListener('change', update);
-      $('#v-from').addEventListener('change', function () { if ($('#v-to').value < $('#v-from').value) $('#v-to').value = $('#v-from').value; update(); });
-      update();
-    }, 'Dodaj');
+  function findGroup(from, type) {
+    return L.absenceGroups(state, +from.slice(0, 4)).filter(function (x) { return x.from === from && x.type === type; })[0];
   }
 
-  function sheetVacGroup(from) {
-    var g = vacGroups(+from.slice(0, 4)).filter(function (x) { return x.from === from; })[0];
+  // urlop, L4 albo wolne od–do (o.replace = dni zmienianego okresu)
+  function sheetAbs(o) {
+    o = o || {};
+    var n = now(), rep = o.replace || [], isDate = function (x) { return /^\d{4}-\d\d-\d\d$/.test(x); };
+    var body = '<div class="seg three" id="a-type">' + L.ABSENCES.map(function (t) {
+      return '<button type="button" data-a="segPick" data-v="' + t + '" class="' + (t === (o.type || 'vac') ? 'on' : '') + '">' + L.TYPES[t] + '</button>';
+    }).join('') + '</div><div class="two">' + field('Od', '<input type="date" id="a-from" value="' + (o.from || n.key) + '">') +
+      field('Do', '<input type="date" id="a-to" value="' + (o.to || o.from || n.key) + '">') + '</div>' +
+      field('Notatka (nie musi być)', '<input type="text" id="a-note" maxlength="60" value="' + esc(o.note || '') + '" placeholder="np. opieka nad dzieckiem">') +
+      '<p class="preview" id="a-prev"></p>';
+    function pick() {
+      var t = segVal('a-type') || 'vac', a = $('#a-from').value, b = $('#a-to').value;
+      return { t: t, ks: isDate(a) && isDate(b) ? L.absenceDays(state, t, a, b) : null };
+    }
+    function update() {
+      var x = pick(), t = x.t, ks = x.ks, p = $('#a-prev'), txt;
+      if (!ks) { p.textContent = 'Wybierz daty od i do.'; return; }
+      if (!ks.length) { p.textContent = 'W tym okresie nie ma dni roboczych.'; return; }
+      var clash = ks.filter(function (k) { return state.days[k] && rep.indexOf(k) < 0 && state.days[k].type !== t; }).length;
+      if (t === 'sick') {
+        var wd = ks.filter(function (k) { return L.isWorkday(k, state); }).length;
+        txt = ks.length + ' ' + dni(ks.length) + ' L4 (liczone kalendarzowo, jak zwolnienie), w tym ' + wd + ' roboczych.';
+      } else if (t === 'vac' || t === 'vacOD') {
+        var v = L.vacYear(state, +ks[0].slice(0, 4), now());
+        var isVac = function (k) { var d = state.days[k]; return !!d && (d.type === 'vac' || d.type === 'vacOD'); };
+        var left = v.left - ks.length + ks.filter(isVac).length + rep.filter(function (k) { return isVac(k) && ks.indexOf(k) < 0; }).length;
+        txt = ks.length + ' ' + dni(ks.length) + ' roboczych (bez weekendów i świąt). Zostanie ' + left + ' ' + dni(left) + ' urlopu.';
+        if (t === 'vacOD' && v.od + ks.length - ks.filter(function (k) { return state.days[k] && state.days[k].type === 'vacOD'; }).length > 4) {
+          txt += ' Uwaga: na żądanie przysługują 4 dni w roku.';
+        }
+      } else if (t === 'otOff') {
+        txt = ks.length + ' ' + dni(ks.length) + ' roboczych. Odejmie ' + L.dur(ks.length * state.settings.normMin) + ' z nadgodzin.';
+      } else {
+        txt = ks.length + ' ' + dni(ks.length) + ' roboczych. Nie zmienia nadgodzin ani urlopu.';
+      }
+      if (clash) txt += ' ' + clash + ' ' + dni(clash) + ' ma już inny wpis i zostanie zastąpione.';
+      p.textContent = txt;
+    }
+    openSheet(rep.length ? 'Zmień okres' : 'Urlop, L4 albo wolne', body, function () {
+      var x = pick();
+      if (!x.ks) { fieldError('#a-to', 'Wybierz daty.'); return false; }
+      if (!x.ks.length) { fieldError('#a-to', 'W tym okresie nie ma dni roboczych.'); return false; }
+      var note = $('#a-note').value.trim(), ks = x.ks, t = x.t;
+      commit(function () {
+        rep.forEach(function (k) { delete state.days[k]; });
+        ks.forEach(function (k) {
+          var e = { type: t, norm: state.settings.normMin };
+          if (note) e.note = note;
+          state.days[k] = e;
+        });
+      }, (rep.length ? 'Zmieniono: ' : 'Zapisano: ') + L.TYPES[t] + ', ' + rangeTxt(ks[0], ks[ks.length - 1]) + ' (' + ks.length + ' ' + dni(ks.length) + ')');
+    }, function (panel) {
+      panel.addEventListener('input', update);
+      panel.addEventListener('change', update);
+      panel.addEventListener('click', function (e) { if (e.target.closest('#a-type')) setTimeout(update, 0); });
+      $('#a-from').addEventListener('change', function () { if ($('#a-to').value < $('#a-from').value) $('#a-to').value = $('#a-from').value; update(); });
+      update();
+    }, rep.length ? 'Zapisz' : 'Dodaj');
+  }
+
+  function sheetAbsGroup(from, type) {
+    var g = findGroup(from, type);
     if (!g) return;
-    var list = g.keys.map(function (k) { return '<li>' + cap(L.WEEKDAY[L.dateOf(k).getDay()]) + ', ' + fmtDay(k) + '</li>'; }).join('');
-    openSheet(rangeTxt(g.from, g.to), '<p class="hint">' + L.TYPES[g.type] + ', ' + g.keys.length + ' ' + dni(g.keys.length) + '.</p><ul class="days">' + list +
-      '</ul><button class="sbtn danger wide" data-a="vacDel" data-v="' + g.keys.join(',') + '">Usuń ten urlop</button>', null);
+    var note = (state.days[g.from] || {}).note || '';
+    var list = g.keys.map(function (k) { return '<li>' + cap(L.WD_SHORT[L.dateOf(k).getDay()]) + ' ' + fmtDay(k) + '</li>'; }).join('');
+    openSheet(L.TYPES[g.type] + ': ' + rangeTxt(g.from, g.to), '<p class="hint">' + g.keys.length + ' ' + dni(g.keys.length) +
+      (note ? ', ' + esc(note) : '') + '.</p><ul class="days">' + list + '</ul>' +
+      '<button class="sbtn main wide" data-a="absEdit" data-v="' + g.from + '" data-t="' + g.type + '">Zmień daty</button>' +
+      '<button class="sbtn danger wide" data-a="absDel" data-v="' + g.keys.join(',') + '">Usuń cały okres</button>', null);
+  }
+
+  function sheetHelp() {
+    openSheet('Jak to działa', '<ul class="help">' +
+      '<li><b>Aplikacja nie musi być włączona.</b> Nic nie działa w tle, dane są zapisane w telefonie. Potrzebujesz jej tylko na początku i na końcu pracy, a do tego wystarczy widżet.</li>' +
+      '<li><b>Rano START, po pracy KONIEC.</b> W aplikacji albo na widżecie. Zapomnisz KONIEC? Dzień zamknie się sam o planowanej godzinie wyjścia. Zapomnisz START? Dodaj dzień w Historii.</li>' +
+      '<li><b>Pomyłka?</b> Po każdym dotknięciu przez kilka sekund jest „Cofnij”. Później: na ekranie Dziś przyciski pod „Pomyłka?”, a każdy dzień poprawisz albo usuniesz w Historii (dotknij go w kalendarzu).</li>' +
+      '<li><b>Odbiór nadgodzin:</b> „Odbierz nadgodziny” pokaże, o której wychodzisz. Zaznacz kilka dni, żeby je rozłożyć.</li>' +
+      '<li><b>Urlop, L4, inne wolne:</b> zakładka „Urlop i L4” → „Dodaj” → od–do. Okres zmienisz albo usuniesz jednym dotknięciem. L4 liczy się w dniach kalendarzowych, urlop w roboczych.</li>' +
+      '<li><b>Powiadomienie</b> „Możesz wychodzić” przyjdzie samo, nawet przy zamkniętej aplikacji. Widżet odświeża się sam.</li>' +
+      '<li><b>Kopia zapasowa</b> (Ustawienia): wyślij ją sobie co jakiś czas. Bez niej dane znikną po odinstalowaniu aplikacji.</li></ul>', null);
   }
 
   function sheetNorm() {

@@ -372,3 +372,57 @@ small { font-size: .62em; font-weight: 500; margin-left: .12em; letter-spacing: 
   .stencil.mini .exit { font-size: 60px; }
 }
 .mbtn b.sm { font-size: 25px; font-weight: 600; }
+
+/* poprawki: „Pomyłka?” */
+.fix { margin-top: 18px; }
+.fix .chips { margin-top: 8px; }
+.end .fix { margin-top: 16px; }
+
+/* kalendarz w historii */
+.cal { margin: 2px 0 4px; }
+.calhead, .calgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.calhead span { text-align: center; font-size: 12px; font-weight: 500; color: var(--muted); padding: 2px 0 4px; }
+.cd {
+  min-height: 46px; padding: 4px 1px 3px; border: 1.5px solid var(--line); border-radius: 8px; background: var(--white);
+  display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--ink);
+}
+.cd:active { transform: translateY(1px); }
+.cd.blank { border: 0; background: none; }
+.cd b { font: 600 17px/1.05 var(--cond); }
+.cd i { font: 600 11px/1 var(--text); font-style: normal; white-space: nowrap; }
+.cd.off { background: transparent; border-color: transparent; }
+.cd.off b { color: var(--muted); font-weight: 500; }
+.cd.hol b { color: var(--neg); }
+.cd.pos i { color: var(--pos); }
+.cd.neg i { color: var(--neg); }
+.cd.zero i { color: var(--muted); }
+.cd.c-vac, .cd.c-vacOD { background: var(--mesh); border-color: var(--mesh); }
+.cd.c-sick { background: #8E948A; border-color: #8E948A; color: var(--white); }
+.cd.c-otOff { background: var(--emulsion); border-color: var(--emulsion); color: var(--mesh); }
+.cd.c-other { background: #E1E3DE; border-color: #C3C7BF; }
+.cd.c-plan { border-style: dashed; border-color: var(--emulsion); }
+.cd.c-plan i { color: var(--emulsion); }
+.cd.c-warn i { color: var(--white); background: var(--stop); border-radius: 999px; padding: 1px 6px; }
+.cd.today { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: 13px; color: var(--muted); }
+.lg { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; border: 1.5px solid var(--line); background: var(--white); }
+.lg.c-vac { background: var(--mesh); border-color: var(--mesh); }
+.lg.c-sick { background: #8E948A; border-color: #8E948A; }
+.lg.c-otOff { background: var(--emulsion); border-color: var(--emulsion); }
+.lg.c-other { background: #E1E3DE; border-color: #C3C7BF; }
+.btnrow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.btnrow .addrow { margin: 12px 0 8px; font-size: 18px; }
+.hv.tag-sick { background: #8E948A; }
+.hv.tag-otOff { background: var(--emulsion); }
+.mbtn.sun span { font-size: 24px; }
+
+/* instrukcja */
+.help { margin: 4px 0; padding-left: 18px; }
+.help li { margin: 0 0 12px; font-size: 16px; line-height: 1.45; }
+@media (max-height: 700px) {
+  .cd { min-height: 40px; }
+}
+/* dwa pola obok siebie nie mogą rozpychać okienka na boki */
+.two, .hmsel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.field input, .field select { min-width: 0; max-width: 100%; }
+#sheet .panel { overflow-x: hidden; }

@@ -270,6 +270,43 @@
     return out;
   }
 
+  /* ---------- nieobecności: urlop, L4, wolne ---------- */
+  var ABSENCES = ['vac', 'vacOD', 'sick', 'otOff', 'other'];
+  function isAbsence(t) { return ABSENCES.indexOf(t) >= 0; }
+
+  // wszystkie dni kalendarzowe od–do (włącznie)
+  function daysBetween(from, to) {
+    if (to < from) { var x = from; from = to; to = x; }
+    var out = [], k = from, guard = 0;
+    while (k <= to && guard++ < 400) { out.push(k); k = addDays(k, 1); }
+    return out;
+  }
+
+  // dni, które zapisze nieobecność: L4 jak zwolnienie – kalendarzowe; reszta – tylko robocze
+  function absenceDays(st, type, from, to) {
+    return type === 'sick' ? daysBetween(from, to) : workdaysBetween(st, from, to);
+  }
+
+  function nextWorkday(st, k) {
+    var x = addDays(k, 1), i = 0;
+    while (!isWorkday(x, st) && i++ < 14) x = addDays(x, 1);
+    return x;
+  }
+
+  // okresy tych samych nieobecności w roku, np. urlop 21–31 grudnia
+  function absenceGroups(st, y) {
+    var ks = Object.keys(st.days).filter(function (k) {
+      return k.slice(0, 4) === String(y) && isAbsence(st.days[k].type);
+    }).sort();
+    var groups = [], last = {};
+    ks.forEach(function (k) {
+      var t = st.days[k].type, g = last[t];
+      if (g && (k === addDays(g.to, 1) || k === nextWorkday(st, g.to))) { g.to = k; g.keys.push(k); }
+      else { g = { type: t, from: k, to: k, keys: [k] }; groups.push(g); last[t] = g; }
+    });
+    return groups;
+  }
+
   /* ---------- plan odbioru nadgodzin ---------- */
   // dzień z samym planem: praca bez startu, z polem plan (minuty do odebrania)
   function isPlan(d) { return !!d && (d.type || 'work') === 'work' && !d.start && d.plan > 0; }
@@ -369,7 +406,8 @@
     defaultNorm: defaultNorm, calc: calc, balance: balance, currentOpen: currentOpen, lastClosed: lastClosed,
     startOptions: startOptions, vacYear: vacYear, workdaysBetween: workdaysBetween, monthStats: monthStats,
     parseTimes: parseTimes, isPlan: isPlan, plans: plans, prunePlans: prunePlans, nextWorkdays: nextWorkdays,
-    spread: spread, planPreview: planPreview
+    spread: spread, planPreview: planPreview, ABSENCES: ABSENCES, isAbsence: isAbsence, daysBetween: daysBetween,
+    absenceDays: absenceDays, nextWorkday: nextWorkday, absenceGroups: absenceGroups
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CP = api;
