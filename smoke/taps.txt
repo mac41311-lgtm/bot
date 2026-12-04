@@ -1,0 +1,15 @@
+"Gotowe" pod paskiem (y=568, pasek od 550) – przewijam
+tap "Gotowe" at 160,504
+tap "Teraz 20:16" at 76,304
+tap "30 min" at 196,306
+tap "Koniec 20:16" at 160,506
+tap "Historia" at 120,583
+tap "Ustawienia" at 280,583
+"Usuń wszystkie dane" poza ekranem – przewijam
+tap "Usuń wszystkie dane" at 160,428
+tap "Usuń wszystko" at 160,504
+tap "Widżet na ekranie głównym START i KONIEC bez otwierania aplikacji dodaj" at 160,268
+tap "Add to home screen" at 231,584
+tap "START" at 189,99
+tap "KONIEC" at 189,87
+tap "Dziś" at 40,583

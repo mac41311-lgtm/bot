@@ -1,0 +1,9 @@
+634:          type=RTC_WAKEUP tag=*walarm*:pl.czaspracy/.ExitReceiver 
+635-          policyWhenElapsed: requester=+9h41m34s245ms app_standby=-36s296ms device_idle=-- battery_saver=-36s296ms
+636-      #2: Reason=alarm_cancelled elapsed=-1m40s823ms rtc=2026-12-04 20:16:44.932
+637-        Snapshot:
+638:          type=RTC_WAKEUP tag=*walarm*:pl.czaspracy/.ExitReceiver 
+639-          policyWhenElapsed: requester=+7h27m34s245ms app_standby=-1m46s98ms device_idle=-- battery_saver=-1m46s98ms
+640-  
+641-  Top Alarms:
+642-    +2s501ms running, 0 wakeups, 1 alarms: 1000:android

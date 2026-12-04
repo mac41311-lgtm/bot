@@ -1,0 +1,7 @@
+Starting: Intent { cmp=pl.czaspracy/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: pl.czaspracy/.MainActivity
+TotalTime: 1854
+WaitTime: 1859
+Complete
