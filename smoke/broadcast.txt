@@ -1,0 +1,2 @@
+Broadcasting: Intent { flg=0x400000 cmp=pl.czaspracy/.ExitReceiver (has extras) }
+Broadcast completed: result=0
