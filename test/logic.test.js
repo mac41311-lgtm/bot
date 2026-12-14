@@ -8,7 +8,7 @@ function t(name, fn) {
   catch (e) { console.error('FAIL ' + name + '\n  ' + e.message); process.exitCode = 1; }
 }
 function at(key, hhmm) { const d = L.dateOf(key); d.setMinutes(L.toMin(hhmm)); return L.nowInfo(d); }
-function st(days, extra) { const s = L.newState(); s.days = days || {}; Object.assign(s, extra || {}); return s; }
+function st(days, extra) { const s = L.newState(); s.settings.round = 15; s.days = days || {}; Object.assign(s, extra || {}); return s; }
 const W = (start, end, more) => Object.assign({ type: 'work', start, end: end || null, use: 0, norm: 480, brk: 0 }, more || {});
 
 t('Wielkanoc', () => {

@@ -117,7 +117,7 @@ final class Logika {
     }
 
     static int round(JSONObject st) {
-        return num(settings(st), "round", 15);
+        return num(settings(st), "round", 1);
     }
 
     static boolean notify(JSONObject st) {
@@ -166,7 +166,7 @@ final class Logika {
         JSONArray wd = new JSONArray();
         for (int i = 1; i <= 5; i++) wd.put(i);
         put(s, "workDays", wd);
-        put(s, "round", 15);
+        put(s, "round", 1);
         put(s, "notify", true);
         put(s, "vacDefault", 26);
         put(st, "v", 1);

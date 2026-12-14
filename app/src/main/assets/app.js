@@ -153,15 +153,13 @@
     var out = balBlock(bal) + planLine(n) + '<section class="start">';
     if (!L.isWorkday(n.key, state)) out += '<p class="note">Jeśli dziś przyjdziesz, cały czas pracy policzy się jako nadgodziny.</p>';
     if (todayPlan) out += '<p class="note">Plan na dziś: odbierasz ' + L.dur(todayPlan) + '. Start od razu to uwzględni.</p>';
-    if (o.primary) out += mbtn('go', 'start', 'Start', o.primary.hm, 'data-k="' + o.primary.key + '" data-t="' + o.primary.hm + '"');
-    else out += mbtn('go', 'start', 'Start', nowHM, 'data-k="' + n.key + '" data-t="' + nowHM + '"');
+    // START zapisuje dokładną minutę z zegara telefonu
+    out += mbtn('go', 'start', 'Start', nowHM, 'data-k="' + n.key + '" data-t="now"');
     out += '<div class="chips">';
     o.list.forEach(function (x) {
-      if (o.primary && x.hm === o.primary.hm && x.key === o.primary.key) return;
       var rel = relDay(x.key, n);
       out += '<button class="chip" data-a="start" data-k="' + x.key + '" data-t="' + x.hm + '">' + (rel ? rel + ' ' : '') + x.hm + '</button>';
     });
-    if (o.primary) out += '<button class="chip" data-a="start" data-k="' + n.key + '" data-t="' + nowHM + '">Teraz ' + nowHM + '</button>';
     out += '<button class="chip ghost" data-a="startOther">Inna godzina</button></div>';
     if (bal > 0 || L.plans(state, n).length) {
       out += '<button class="mbtn blue" data-a="plan"><span>Odbierz nadgodziny<small>' +
@@ -520,7 +518,10 @@
 
   var A = {
     tab: function (b) { tab = b.getAttribute('data-v'); closeSheet(); window.scrollTo(0, 0); render(); },
-    start: function (b) { doStart(b.getAttribute('data-k'), b.getAttribute('data-t')); },
+    start: function (b) {
+      var t = b.getAttribute('data-t'), n = now();
+      if (t === 'now') doStart(n.key, L.hm(n.min)); else doStart(b.getAttribute('data-k'), t);
+    },
     startOther: function () {
       var n = now();
       sheetTime('Start o innej godzinie', n.key, L.hm(n.min), true, function (k, t) { doStart(k, t); });

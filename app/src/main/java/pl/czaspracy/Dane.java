@@ -45,9 +45,9 @@ final class Dane {
         Logika.Now n = now();
         Logika.Calc cur = Logika.currentOpen(st, n);
         if (cur != null) return "Praca trwa od " + Logika.hm(cur.start);
-        Logika.Opt p = Logika.startPrimary(st, n);
-        String key = p != null ? p.key : n.key;
-        String t = p != null ? p.hm : Logika.hm(n.min);
+        // dokładna minuta z zegara telefonu (bez dopasowania do godziny zmiany)
+        String key = n.key;
+        String t = Logika.hm(n.min);
         JSONObject days = Logika.days(st);
         JSONObject prev = days.optJSONObject(key);
         if (prev != null && !Logika.isPlan(prev)

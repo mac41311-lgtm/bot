@@ -22,7 +22,7 @@
     breakMin: 0,                        // dodatkowa przerwa NIEwliczana do czasu pracy
     shifts: ['06:00', '14:00', '22:00'],// godziny rozpoczęcia zmian (przyciski Start)
     workDays: [1, 2, 3, 4, 5],          // pn–pt (0 = niedziela)
-    round: 15,                          // zaokrąglanie odchyleń od planu; 1 = co do minuty
+    round: 1,                           // zaokrąglanie odchyleń od planu; 1 = co do minuty
     notify: true,                       // powiadomienie o godzinie wyjścia
     vacDefault: 26                      // wymiar urlopu (dni)
   };

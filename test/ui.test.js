@@ -40,9 +40,9 @@ const URL = 'file://' + path.resolve(__dirname, '../app/src/main/assets/index.ht
   await shot(p, '02_start');
   let t = await text(p);
   assert.ok(t.includes('2h 30min'), 'saldo 2 h 30 min: ' + t);
-  assert.ok((await p.locator('.mbtn.go').innerText()).includes('06:00'), 'Start podpowiada 06:00');
+  assert.ok((await p.locator('.mbtn.go').innerText()).includes('05:52'), 'Start = dokładna minuta z zegara');
 
-  await p.click('.mbtn.go');
+  await p.click('.chip[data-t="06:00"]');          // zmiana 06:00 nadal jako osobny przycisk
   await p.waitForTimeout(800);
   await shot(p, '03_trwa');
   assert.equal(await p.locator('.stencil .exit').innerText(), '14:00');
@@ -61,8 +61,8 @@ const URL = 'file://' + path.resolve(__dirname, '../app/src/main/assets/index.ht
   await p.waitForTimeout(250);
   await shot(p, '06_po_koncu');
   t = await text(p);
-  assert.ok(t.includes('Odebrane z nadgodzin: 30 min'), 'odebrane 30: ' + t);
-  assert.ok(t.includes('2h'), 'saldo 2 h');
+  assert.ok(t.includes('Odebrane z nadgodzin: 29 min'), 'odebrane 29 (co do minuty): ' + t);
+  assert.ok(t.includes('2h 1min'), 'saldo 2 h 1 min');
   assert.ok((await p.locator('#toast').innerText()).includes('Zapisano koniec 13:31'));
 
   // cofnij i zrób jeszcze raz
@@ -118,8 +118,8 @@ const URL = 'file://' + path.resolve(__dirname, '../app/src/main/assets/index.ht
   // --- nocna zmiana ---
   p = await phone('2026-12-04T21:50:00+01:00');
   await p.click('.sbtn[data-a="sheetClose"]');
-  assert.ok((await p.locator('.mbtn.go').innerText()).includes('22:00'));
-  await p.click('.mbtn.go');
+  assert.ok((await p.locator('.mbtn.go').innerText()).includes('21:50'));
+  await p.click('.chip[data-t="22:00"]');
   await setTime(p, '2026-12-05T06:09:00+01:00');
   await shot(p, '13_noc_rano');
   assert.equal(await p.locator('.stencil .exit').innerText().then(s => s.slice(0, 5)), '06:00');
@@ -254,9 +254,9 @@ const URL = 'file://' + path.resolve(__dirname, '../app/src/main/assets/index.ht
   t = await text(p);
   assert.ok(t.includes('Plan na dziś: odbierasz 50 min'), t);
   assert.ok(t.includes('W planie: pn 7.12 50 min, wt 8.12 50 min'), t);
-  await p.click('.mbtn.go');                      // Start 06:00 – plan dnia od razu się liczy
+  await p.click('.mbtn.go');                      // Start 06:30 (teraz) – plan dnia od razu się liczy
   await p.waitForTimeout(800);
-  assert.equal(await p.locator('.stencil .exit').innerText(), '13:10');
+  assert.equal(await p.locator('.stencil .exit').innerText(), '13:40');
   await p.click('#tabs [data-v="hist"]');
   await p.waitForTimeout(150);
   await shot(p, '25_historia_z_planem');
